@@ -1,11 +1,15 @@
-/* ====== DASHBOARD PAGE - matched to Transaction & Report style ====== */
+/* ── Page wrapper — flex column with gap like other pages ── */
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
 
-/* ── Page Header (same as .tx-header / .report-header) ── */
+/* ── Page Header — identical to .tx-header / .report-header / .inventory-header ── */
 .dashboard-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 0; /* gap handled by parent layout */
 }
 
 .dashboard-header h2 {
@@ -32,6 +36,7 @@
   gap: 20px;
 }
 
+/* Stat card — matches .report-stat-card layout */
 .stat-card {
   padding: 20px;
   position: relative;
@@ -50,7 +55,7 @@
   flex-shrink: 0;
 }
 
-/* Label — same as report-stat-info h4 */
+/* Label — identical to .report-stat-info h4 */
 .stat-label {
   font-size: 11px;
   font-weight: 700;
@@ -61,45 +66,54 @@
   display: block;
 }
 
-/* Value — same as .stat-value in report */
+/* Value — identical to .stat-value in ReportPage */
 .stat-value {
   font-size: 22px;
   font-weight: 700;
   color: #1a1a1a;
   line-height: 1.2;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   display: block;
 }
 
-.stat-trend {
+/* Bottom row: trend pill + info text */
+.stat-avg {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 700;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-/* trend-up pill — same as .stat-trend in report */
-.trend-up {
-  color: #007bff;
-  background: #eef6ff;
-  padding: 2px 7px;
-  border-radius: 4px;
+/* Trend pill — identical to .stat-trend in ReportPage */
+.stat-trend-pill {
   display: inline-flex;
   align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: #8a92a6;
+  background: #f1f5f9;
 }
 
-/* info text below trend */
+.stat-trend-pill.trend-up {
+  color: #007bff;
+  background: #eef6ff;
+}
+
 .trend-info {
   font-size: 11px;
   color: #8a92a6;
 }
 
-/* needs action badge */
+/* Needs action badge */
 .needs-action {
+  position: absolute;
+  right: 16px;
+  top: 16px;
   background: #fff4e5;
   color: #f59e0b;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 20px;
   font-size: 10px;
   font-weight: 700;
@@ -119,7 +133,7 @@
   flex-wrap: wrap;
 }
 
-/* Chart title — same proportions as table section titles */
+/* Chart title — same as .report-chart-title */
 .chart-title h2 {
   font-size: 16px;
   font-weight: 700;
@@ -132,7 +146,7 @@
   color: #8a92a6;
 }
 
-/* Chart actions — same style as .select-box-native + .btn-export in report */
+/* Chart actions — same height/style as inventory controls */
 .chart-actions {
   display: flex;
   gap: 10px;
@@ -140,38 +154,37 @@
   flex-wrap: wrap;
 }
 
-.select-box {
+/* select-box-native — identical to ReportPage / InventoryPage */
+.select-box-native {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
+  min-width: 150px;
   background: white;
   border: 1px solid var(--border-color);
   border-radius: 10px;
+  overflow: hidden;
+}
+
+.select-box-native select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding: 9px 40px 9px 16px;
+  background: transparent;
+  border: none;
   font-size: 14px;
   font-family: inherit;
   color: #1a1a1a;
   cursor: pointer;
-  white-space: nowrap;
+  outline: none;
 }
 
-.btn-apply {
-  padding: 9px 20px;
-  background: #007bff;
-  color: white;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 14px;
-  font-family: inherit;
-  border: none;
-  cursor: pointer;
-  transition: background 0.2s;
-  white-space: nowrap;
-}
-
-.btn-apply:hover {
-  background: #0069d9;
+.select-chevron {
+  position: absolute;
+  right: 14px;
+  color: #8a92a6;
+  pointer-events: none;
 }
 
 .chart-container {
@@ -179,7 +192,7 @@
   width: 100%;
 }
 
-/* Legend — same font as table meta info */
+/* Legend — same as .legend-item in other pages */
 .chart-legend {
   display: flex;
   align-items: center;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, Minus, Trash2, ShoppingCart } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, ShoppingCart, X, CreditCard, Banknote, QrCode } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './TransactionPage.css';
 
@@ -18,8 +18,9 @@ const productsData = [
 ];
 
 const categories = ['All', 'Makanan', 'Minuman', 'Snack', 'Desert'];
+const PAYMENT_METHODS = ['Cash', 'QRIS'];
 
-const formatRupiah = (value) => 'Rp ' + value.toLocaleString('id-ID');
+const formatRupiah = (value) => 'Rp ' + Math.floor(value).toLocaleString('id-ID');
 
 const CAT_CLASS = {
   Makanan: 'cat-makanan',
@@ -28,10 +29,185 @@ const CAT_CLASS = {
   Desert:  'cat-desert',
 };
 
+/* ── Payment Modal ── */
+const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }) => {
+  const [method, setMethod]   = useState('Cash');
+  const [amountStr, setAmountStr] = useState('');
+
+  if (!isOpen) return null;
+
+  const paid     = parseInt(amountStr.replace(/\D/g, '')) || 0;
+  const change   = paid - total;
+  const canPay   = method === 'QRIS' || paid >= total;
+
+  const handleAmountChange = (e) => {
+    const raw = e.target.value.replace(/\D/g, '');
+    setAmountStr(raw ? parseInt(raw).toLocaleString('id-ID') : '');
+  };
+
+  const handleConfirm = () => {
+    if (!canPay) return;
+    onConfirm({ method, paid, change });
+    setAmountStr('');
+    setMethod('Cash');
+  };
+
+  return (
+    <div className="modal-overlay">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="pay-modal"
+      >
+        {/* Header */}
+        <div className="pay-modal-header">
+          <h3>Payment Order</h3>
+          <button className="icon-btn" onClick={onClose}><X size={20} /></button>
+        </div>
+
+        <div className="pay-modal-body">
+          {/* Left: order summary */}
+          <div className="pay-left">
+            <p className="pay-section-label">Order Summary</p>
+
+            <div className="pay-items-list">
+              {cart.map(item => (
+                <div key={item.id} className="pay-item-row">
+                  <div className="pay-item-img" />
+                  <div className="pay-item-info">
+                    <span className="pay-item-name">{item.name}</span>
+                    <span className="pay-item-sub">{formatRupiah(item.price)} × {item.qty}</span>
+                  </div>
+                  <span className="pay-item-total">{formatRupiah(item.price * item.qty)}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="pay-divider" />
+
+            <div className="pay-summary-row">
+              <span>Subtotal</span>
+              <span>{formatRupiah(subtotal)}</span>
+            </div>
+            <div className="pay-summary-row">
+              <span>Tax (10%)</span>
+              <span>{formatRupiah(tax)}</span>
+            </div>
+            <div className="pay-summary-row pay-total-row">
+              <span>Total</span>
+              <span>{formatRupiah(total)}</span>
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="pay-col-divider" />
+
+          {/* Right: payment inputs */}
+          <div className="pay-right">
+            <p className="pay-section-label">Payment Details</p>
+
+            {/* Payment method */}
+            <div className="pay-input-group">
+              <label>Payment Method</label>
+              <div className="pay-method-btns">
+                {PAYMENT_METHODS.map(m => (
+                  <button
+                    key={m}
+                    className={`pay-method-btn ${method === m ? 'active' : ''}`}
+                    onClick={() => setMethod(m)}
+                  >
+                    {m === 'Cash' && <Banknote size={15} />}
+                    {m === 'QRIS' && <QrCode size={15} />}
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Amount paid — only for Cash */}
+            {method === 'Cash' && (
+              <>
+                <div className="pay-input-group">
+                  <label>Amount Paid</label>
+                  <div className="pay-amount-wrap">
+                    <span className="pay-rp-prefix">Rp</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={amountStr}
+                      onChange={handleAmountChange}
+                      className={paid > 0 && !canPay ? 'input-error' : ''}
+                    />
+                  </div>
+                  {paid > 0 && !canPay && (
+                    <span className="pay-error-hint">
+                      Amount is less than total by {formatRupiah(total - paid)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="pay-input-group">
+                  <label>Change</label>
+                  <div className={`pay-change-box ${canPay && paid > 0 ? 'has-change' : ''}`}>
+                    <span>{canPay && paid > 0 ? formatRupiah(change) : 'Rp 0'}</span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* QRIS info */}
+            {method === 'QRIS' && (
+              <div className="pay-qris-info">
+                <div className="qris-icon">
+                  <QrCode size={28} color="#007bff" />
+                </div>
+                <p>Scan QRIS to complete payment</p>
+                <span>{formatRupiah(total)}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="pay-modal-footer">
+          <button className="btn-close-pay" onClick={onClose}>Close</button>
+          <button
+            className="btn-confirm-pay"
+            disabled={!canPay}
+            onClick={handleConfirm}
+          >
+            Confirm Payment
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+/* ── Success Toast ── */
+const SuccessToast = ({ show }) => (
+  <AnimatePresence>
+    {show && (
+      <motion.div
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 40 }}
+        className="success-toast"
+      >
+        ✓ Payment successful!
+      </motion.div>
+    )}
+  </AnimatePresence>
+);
+
+/* ── Main Page ── */
 const TransactionPage = () => {
   const [searchTerm, setSearchTerm]             = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cart, setCart]                         = useState([]);
+  const [payModalOpen, setPayModalOpen]         = useState(false);
+  const [showToast, setShowToast]               = useState(false);
 
   const filteredProducts = productsData.filter(p =>
     (selectedCategory === 'All' || p.category === selectedCategory) &&
@@ -62,20 +238,24 @@ const TransactionPage = () => {
   const tax      = subtotal * 0.1;
   const total    = subtotal + tax;
 
+  const handleConfirmPayment = () => {
+    setPayModalOpen(false);
+    setCart([]);
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 3000);
+  };
+
   return (
     <MainLayout>
       <div className="transaction-container">
 
         {/* ── Left: Product Panel ── */}
         <div className="product-section">
-
-          {/* Title */}
           <div className="tx-header">
             <h2>Transaction</h2>
             <span className="badge-tx">NEW ORDER</span>
           </div>
 
-          {/* Search */}
           <div className="tx-search">
             <Search size={18} className="search-icon" />
             <input
@@ -86,7 +266,6 @@ const TransactionPage = () => {
             />
           </div>
 
-          {/* Category filter */}
           <div className="category-tags">
             {categories.map(cat => (
               <button
@@ -99,7 +278,6 @@ const TransactionPage = () => {
             ))}
           </div>
 
-          {/* Product grid */}
           <div className="product-grid">
             {filteredProducts.map(product => (
               <motion.div
@@ -189,14 +367,30 @@ const TransactionPage = () => {
               <span>Total</span>
               <span>{formatRupiah(total)}</span>
             </div>
-            <button className="btn-pay" disabled={cart.length === 0}>
+            <button
+              className="btn-pay"
+              disabled={cart.length === 0}
+              onClick={() => setPayModalOpen(true)}
+            >
               <ShoppingCart size={18} />
               Proceed to Payment
             </button>
           </div>
         </div>
-
       </div>
+
+      {/* ── Payment Modal ── */}
+      <PaymentModal
+        isOpen={payModalOpen}
+        onClose={() => setPayModalOpen(false)}
+        onConfirm={handleConfirmPayment}
+        cart={cart}
+        subtotal={subtotal}
+        tax={tax}
+        total={total}
+      />
+
+      <SuccessToast show={showToast} />
     </MainLayout>
   );
 };
