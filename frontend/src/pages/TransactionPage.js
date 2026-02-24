@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, Minus, Trash2, ShoppingCart, X, CreditCard, Banknote, QrCode } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './TransactionPage.css';
 
@@ -31,14 +31,15 @@ const CAT_CLASS = {
 
 /* ── Payment Modal ── */
 const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }) => {
-  const [method, setMethod]   = useState('Cash');
-  const [amountStr, setAmountStr] = useState('');
+  const [method,       setMethod]       = useState('Cash');
+  const [amountStr,    setAmountStr]    = useState('');
+  const [customerName, setCustomerName] = useState('');
 
   if (!isOpen) return null;
 
-  const paid     = parseInt(amountStr.replace(/\D/g, '')) || 0;
-  const change   = paid - total;
-  const canPay   = method === 'QRIS' || paid >= total;
+  const paid   = parseInt(amountStr.replace(/\D/g, '')) || 0;
+  const change = paid - total;
+  const canPay = (method === 'QRIS' || paid >= total) && customerName.trim() !== '';
 
   const handleAmountChange = (e) => {
     const raw = e.target.value.replace(/\D/g, '');
@@ -47,9 +48,17 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
 
   const handleConfirm = () => {
     if (!canPay) return;
-    onConfirm({ method, paid, change });
+    onConfirm({ method, paid, change, customerName });
     setAmountStr('');
     setMethod('Cash');
+    setCustomerName('');
+  };
+
+  const handleClose = () => {
+    setAmountStr('');
+    setMethod('Cash');
+    setCustomerName('');
+    onClose();
   };
 
   return (
@@ -62,7 +71,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
         {/* Header */}
         <div className="pay-modal-header">
           <h3>Payment Order</h3>
-          <button className="icon-btn" onClick={onClose}><X size={20} /></button>
+          <button className="icon-btn" onClick={handleClose}><X size={20} /></button>
         </div>
 
         <div className="pay-modal-body">
@@ -166,12 +175,27 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
                 <span>{formatRupiah(total)}</span>
               </div>
             )}
+
+            {/* ── Nama Pemesan — selalu tampil di bawah ── */}
+            <div className="pay-input-group">
+              <label>Customer Name</label>
+              <div className="pay-name-wrap">
+                <User size={15} className="pay-name-icon" />
+                <input
+                  type="text"
+                  placeholder="Input Customer Name"
+                  value={customerName}
+                  onChange={e => setCustomerName(e.target.value)}
+                />
+              </div>
+            </div>
+
           </div>
         </div>
 
         {/* Footer */}
         <div className="pay-modal-footer">
-          <button className="btn-close-pay" onClick={onClose}>Close</button>
+          <button className="btn-close-pay" onClick={handleClose}>Close</button>
           <button
             className="btn-confirm-pay"
             disabled={!canPay}
@@ -203,11 +227,11 @@ const SuccessToast = ({ show }) => (
 
 /* ── Main Page ── */
 const TransactionPage = () => {
-  const [searchTerm, setSearchTerm]             = useState('');
+  const [searchTerm,       setSearchTerm]       = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [cart, setCart]                         = useState([]);
-  const [payModalOpen, setPayModalOpen]         = useState(false);
-  const [showToast, setShowToast]               = useState(false);
+  const [cart,             setCart]             = useState([]);
+  const [payModalOpen,     setPayModalOpen]     = useState(false);
+  const [showToast,        setShowToast]        = useState(false);
 
   const filteredProducts = productsData.filter(p =>
     (selectedCategory === 'All' || p.category === selectedCategory) &&
@@ -379,7 +403,6 @@ const TransactionPage = () => {
         </div>
       </div>
 
-      {/* ── Payment Modal ── */}
       <PaymentModal
         isOpen={payModalOpen}
         onClose={() => setPayModalOpen(false)}

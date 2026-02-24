@@ -82,9 +82,9 @@ const LoginPage = () => {
           </button>
         </form>
 
-        <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '14px', color: '#6c757d' }}>
+        {/* <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '14px', color: '#6c757d' }}>
           Don't have an account? <Link to="/register" style={{ color: '#007bff', fontWeight: 600 }}>Sign Up</Link>
-        </div>
+        </div> */}
       </motion.div>
     </div>
   );

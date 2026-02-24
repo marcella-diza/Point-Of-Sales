@@ -9,7 +9,7 @@ const Sidebar = () => {
     { name: 'Transaction',     icon: <FileText size={20} />,   path: '/transaction' },
     { name: 'Report',          icon: <BarChart2 size={20} />,  path: '/report'      },
     { name: 'Inventory',       icon: <Box size={20} />,        path: '/inventory'   },
-    { name: 'Management User', icon: <Users size={20} />,      path: '/management'  },
+    // { name: 'Management User', icon: <Users size={20} />,      path: '/management'  },
   ];
 
   return (
