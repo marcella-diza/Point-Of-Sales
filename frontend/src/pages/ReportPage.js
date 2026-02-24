@@ -42,6 +42,7 @@ const tableData = [
   {
     no: 1, code: 'ORD-001', customer: 'Budi Santoso',
     method: 'Cash', date: '30-09-2024', time: '11:00:00',
+    createdBy: 'Alexander Wright',
     items: [
       { name: 'Nasi Goreng Spesial', qty: 2, price: 25000 },
       { name: 'Es Teh Manis',        qty: 2, price: 5000  },
@@ -50,6 +51,7 @@ const tableData = [
   {
     no: 2, code: 'ORD-002', customer: 'Siti Rahayu',
     method: 'QRIS', date: '30-09-2024', time: '11:22:10',
+    createdBy: 'Alexander Wright',
     items: [
       { name: 'Mie Ayam Bakso', qty: 1, price: 20000 },
       { name: 'Jus Alpukat',    qty: 1, price: 15000 },
@@ -58,6 +60,7 @@ const tableData = [
   {
     no: 3, code: 'ORD-003', customer: 'Ahmad Fauzi',
     method: 'Cash', date: '30-09-2024', time: '12:05:33',
+    createdBy: 'Dewi Lestari',
     items: [
       { name: 'Sate Ayam',     qty: 1, price: 30000 },
       { name: 'Es Jeruk',      qty: 2, price: 8000  },
@@ -67,6 +70,7 @@ const tableData = [
   {
     no: 4, code: 'ORD-004', customer: 'Dewi Lestari',
     method: 'QRIS', date: '30-09-2024', time: '13:10:00',
+    createdBy: 'Budi Santoso',
     items: [
       { name: 'Pudding Cokelat', qty: 2, price: 15000 },
       { name: 'Es Krim Vanila',  qty: 1, price: 12000 },
@@ -75,6 +79,7 @@ const tableData = [
   {
     no: 5, code: 'ORD-005', customer: 'Eko Prasetyo',
     method: 'Cash', date: '30-09-2024', time: '14:20:05',
+    createdBy: 'Alexander Wright',
     items: [
       { name: 'Nasi Goreng Spesial', qty: 3, price: 25000 },
       { name: 'Sate Ayam',           qty: 2, price: 30000 },
@@ -84,6 +89,7 @@ const tableData = [
   {
     no: 6, code: 'ORD-006', customer: 'Fitri Handayani',
     method: 'Cash', date: '30-09-2024', time: '15:05:44',
+    createdBy: 'Dewi Lestari',
     items: [
       { name: 'Kacang Goreng', qty: 3, price: 5000  },
       { name: 'Jus Alpukat',   qty: 2, price: 15000 },
@@ -92,6 +98,7 @@ const tableData = [
   {
     no: 7, code: 'ORD-007', customer: 'Gunawan Hadi',
     method: 'QRIS', date: '30-09-2024', time: '15:40:22',
+    createdBy: 'Budi Santoso',
     items: [
       { name: 'Mie Ayam Bakso', qty: 2, price: 20000 },
       { name: 'Es Krim Vanila', qty: 2, price: 12000 },
@@ -100,6 +107,7 @@ const tableData = [
   {
     no: 8, code: 'ORD-008', customer: 'Hani Kusuma',
     method: 'Cash', date: '01-10-2024', time: '09:15:00',
+    createdBy: 'Alexander Wright',
     items: [
       { name: 'Keripik Tempe', qty: 2, price: 10000 },
       { name: 'Kacang Goreng', qty: 2, price: 5000  },
@@ -109,6 +117,7 @@ const tableData = [
   {
     no: 9, code: 'ORD-009', customer: 'Irwan Saputra',
     method: 'QRIS', date: '01-10-2024', time: '10:30:00',
+    createdBy: 'Dewi Lestari',
     items: [
       { name: 'Sate Ayam',       qty: 2, price: 30000 },
       { name: 'Pudding Cokelat', qty: 1, price: 15000 },
@@ -118,6 +127,7 @@ const tableData = [
   {
     no: 10, code: 'ORD-010', customer: 'Julia Wati',
     method: 'Cash', date: '01-10-2024', time: '11:45:00',
+    createdBy: 'Budi Santoso',
     items: [
       { name: 'Nasi Goreng Spesial', qty: 1, price: 25000 },
       { name: 'Es Jeruk',            qty: 2, price: 8000  },
@@ -131,6 +141,23 @@ const formatRupiah = (val) => 'Rp ' + Math.floor(val).toLocaleString('id-ID');
 const METHOD_STYLE = {
   QRIS: { background: '#eef2ff', color: '#6366f1' },
   Cash: { background: '#f1f5f9', color: '#64748b' },
+};
+
+const getInitials = (name) =>
+  name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+
+const AVATAR_COLORS = [
+  { bg: '#dbeafe', color: '#2563eb' },
+  { bg: '#dcfce7', color: '#16a34a' },
+  { bg: '#fce7f3', color: '#db2777' },
+  { bg: '#fef3c7', color: '#d97706' },
+  { bg: '#ede9fe', color: '#7c3aed' },
+];
+
+const getAvatarColor = (name) => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i);
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 };
 
 /* ── Detail Modal ── */
@@ -167,6 +194,10 @@ const DetailModal = ({ order, onClose }) => {
             <span className="badge-method" style={METHOD_STYLE[order.method] || METHOD_STYLE.Cash}>
               {order.method}
             </span>
+          </div>
+          <div className="detail-meta-item">
+            <span className="meta-label">Created By</span>
+            <span className="meta-value">{order.createdBy}</span>
           </div>
           <div className="detail-meta-item">
             <span className="meta-label">Date &amp; Time</span>
@@ -315,39 +346,54 @@ const ReportPage = () => {
                 <th className="col-customer">Customer Name</th>
                 <th className="col-total">Total Price</th>
                 <th className="col-method">Payment</th>
+                <th className="col-created">Created By</th>
                 <th className="col-date">Date &amp; Time</th>
                 <th className="col-action">Action</th>
               </tr>
             </thead>
             <tbody>
-              {pageRows.map(item => (
-                <tr key={item.no}>
-                  <td className="col-no td-muted">{item.no}</td>
-                  <td className="col-code">
-                    <span className="order-code-txt">{item.code}</span>
-                  </td>
-                  <td className="col-customer">
-                    <span className="product-name-txt">{item.customer}</span>
-                  </td>
-                  <td className="col-total">
-                    <span className="price-txt">{formatRupiah(getSubtotal(item.items) * 1.1)}</span>
-                  </td>
-                  <td className="col-method">
-                    <span className="badge-method" style={METHOD_STYLE[item.method] || METHOD_STYLE.Cash}>
-                      {item.method}
-                    </span>
-                  </td>
-                  <td className="col-date">
-                    <span className="date-line">{item.date}</span>
-                    <span className="time-line">{item.time}</span>
-                  </td>
-                  <td className="col-action">
-                    <button className="btn-view" onClick={() => setViewOrder(item)} title="View Detail">
-                      <Eye size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {pageRows.map(item => {
+                const avatarColor = getAvatarColor(item.createdBy);
+                return (
+                  <tr key={item.no}>
+                    <td className="col-no td-muted">{item.no}</td>
+                    <td className="col-code">
+                      <span className="order-code-txt">{item.code}</span>
+                    </td>
+                    <td className="col-customer">
+                      <span className="product-name-txt">{item.customer}</span>
+                    </td>
+                    <td className="col-total">
+                      <span className="price-txt">{formatRupiah(getSubtotal(item.items) * 1.1)}</span>
+                    </td>
+                    <td className="col-method">
+                      <span className="badge-method" style={METHOD_STYLE[item.method] || METHOD_STYLE.Cash}>
+                        {item.method}
+                      </span>
+                    </td>
+                    <td className="col-created">
+                      <div className="created-by-cell">
+                        <div
+                          className="creator-avatar"
+                          style={{ background: avatarColor.bg, color: avatarColor.color }}
+                        >
+                          {getInitials(item.createdBy)}
+                        </div>
+                        <span className="creator-name">{item.createdBy}</span>
+                      </div>
+                    </td>
+                    <td className="col-date">
+                      <span className="date-line">{item.date}</span>
+                      <span className="time-line">{item.time}</span>
+                    </td>
+                    <td className="col-action">
+                      <button className="btn-view" onClick={() => setViewOrder(item)} title="View Detail">
+                        <Eye size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 

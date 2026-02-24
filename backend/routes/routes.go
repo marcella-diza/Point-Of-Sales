@@ -1,0 +1,81 @@
+package routes
+
+import (
+	"github.com/gin-gonic/gin"
+	"backend/controllers"
+	"backend/middleware"
+)
+
+func SetupRoutes(r *gin.Engine) {
+
+	api := r.Group("/api")
+
+	// AUTH (public)
+	api.POST("/login", controllers.Login)
+
+	// Semua route di bawah ini wajib login
+	protected := api.Group("/")
+	protected.Use(middleware.AuthMiddleware())
+
+	// =========================
+	// TRANSACTION (cashier + admin)
+	// =========================
+	protected.POST("/transactions",
+		middleware.RoleMiddleware("admin", "cashier"),
+		controllers.CreateTransaction,
+	)
+
+	// =========================
+	// REPORT (admin only)
+	// =========================
+	protected.GET("/reports",
+		middleware.RoleMiddleware("admin"),
+		controllers.GetReports,
+	)
+
+	protected.GET("/reports/:id",
+		middleware.RoleMiddleware("admin"),
+		controllers.GetReportByID,
+	)
+
+	// =========================
+	// PRODUCT (admin only)
+	// =========================
+	protected.GET("/products",
+		middleware.RoleMiddleware("admin"),
+		controllers.GetProducts,
+	)
+
+	protected.POST("/products",
+		middleware.RoleMiddleware("admin"),
+		controllers.CreateProduct,
+	)
+
+	protected.PUT("/products/:id",
+		middleware.RoleMiddleware("admin"),
+		controllers.UpdateProduct,
+	)
+
+	protected.DELETE("/products/:id",
+		middleware.RoleMiddleware("admin"),
+		controllers.DeleteProduct,
+	)
+
+	// =========================
+	// USER (admin only)
+	// =========================
+	protected.GET("/users",
+		middleware.RoleMiddleware("admin"),
+		controllers.GetUsers,
+	)
+
+	protected.POST("/users",
+		middleware.RoleMiddleware("admin"),
+		controllers.CreateUser,
+	)
+
+	protected.DELETE("/users/:id",
+		middleware.RoleMiddleware("admin"),
+		controllers.DeleteUser,
+	)
+}

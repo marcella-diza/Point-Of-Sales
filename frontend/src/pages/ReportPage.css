@@ -86,23 +86,24 @@
 
 .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 
-.report-table .col-no       { width: 56px;  text-align: center; }
-.report-table .col-code     { width: 120px; }
-.report-table .col-customer { width: 180px; }
-.report-table .col-total    { width: 150px; }
-.report-table .col-method   { width: 110px; }
-.report-table .col-date     { width: 150px; }
-.report-table .col-action   { width: 70px;  text-align: center; }
+.report-table .col-no       { width: 50px;  text-align: center; }
+.report-table .col-code     { width: 110px; }
+.report-table .col-customer { width: 150px; }
+.report-table .col-total    { width: 130px; }
+.report-table .col-method   { width: 90px;  }
+.report-table .col-created  { width: 170px; }
+.report-table .col-date     { width: 140px; }
+.report-table .col-action   { width: 64px;  text-align: center; }
 
 .report-table th {
-  padding: 14px 20px; text-align: left; background: #fafbfc;
+  padding: 14px 16px; text-align: left; background: #fafbfc;
   font-size: 11px; font-weight: 700; color: #8a92a6;
   text-transform: uppercase; letter-spacing: 0.4px;
   border-bottom: 1px solid var(--border-color);
 }
 
 .report-table td {
-  padding: 14px 20px; border-bottom: 1px solid var(--border-color);
+  padding: 14px 16px; border-bottom: 1px solid var(--border-color);
   font-size: 14px; vertical-align: middle;
 }
 
@@ -119,6 +120,35 @@
 .badge-method {
   display: inline-block; padding: 4px 12px;
   border-radius: 20px; font-size: 11px; font-weight: 600;
+}
+
+/* Created By cell */
+.created-by-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.creator-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+  letter-spacing: 0.3px;
+}
+
+.creator-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .date-line { display: block; font-size: 13px; font-weight: 500; color: #1a1a1a; }
@@ -178,7 +208,7 @@
 }
 
 .detail-modal {
-  background: white; width: 100%; max-width: 560px;
+  background: white; width: 100%; max-width: 600px;
   border-radius: 16px;
   box-shadow: 0 20px 48px rgba(0,0,0,0.12);
   overflow: hidden;
