@@ -5,18 +5,48 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+
 	"backend/config"
 	"backend/routes"
+	"backend/seeders"
 )
 
 func main() {
-	godotenv.Load()
 
+	godotenv.Load()
 	config.ConnectDB()
 
+	// 🔥 Cek apakah mau jalankan seeder
+	if len(os.Args) > 1 && os.Args[1] == "seed" {
+
+		if len(os.Args) > 2 {
+			seeders.RunSeeder(os.Args[2])
+		} else {
+			seeders.RunSeeder("all")
+		}
+
+		return // 🔥 penting supaya server tidak jalan
+	}
+
+	// 🚀 Jalankan server normal
 	r := gin.Default()
 
-	routes.SetupRoutes(r)
+	// CORS Middleware
+	r.Use(func(c *gin.Context) {
+		c.Writer.Header().Set("Access-Control-Allow-Origin", "http://localhost:3000")
+		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, accept, origin, Cache-Control, X-Requested-With")
+		c.Writer.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS, GET, PUT, DELETE")
 
-	r.Run(":" + os.Getenv("PORT"))
+		if c.Request.Method == "OPTIONS" {
+			c.AbortWithStatus(204)
+			return
+		}
+
+		c.Next()
+	})
+
+	routes.SetupRoutes(r)
+	r.Static("/uploads", "./uploads")
+	r.Run(":8080")
 }

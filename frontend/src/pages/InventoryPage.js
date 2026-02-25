@@ -1,52 +1,85 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload } from 'lucide-react';
+import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getProducts, createProduct, updateProduct, deleteProduct, IMAGE_BASE_URL } from '../services/api';
 import './InventoryPage.css';
 
 const ROWS_PER_PAGE = 5;
 
-const categories = ['Makanan', 'Minuman', 'Snack', 'Desert'];
+const categories = ['Foods', 'Drinks', 'Snacks', 'Desserts'];
 
-const initialInventory = [
-  { id: 1,  name: 'Nasi Goreng Spesial', category: 'Makanan', stock: 142, price: 25000, image: null },
-  { id: 2,  name: 'Es Teh Manis',        category: 'Minuman', stock: 8,   price: 5000,  image: null },
-  { id: 3,  name: 'Keripik Tempe',       category: 'Snack',   stock: 28,  price: 10000, image: null },
-  { id: 4,  name: 'Pudding Cokelat',     category: 'Desert',  stock: 0,   price: 15000, image: null },
-  { id: 5,  name: 'Sate Ayam',           category: 'Makanan', stock: 54,  price: 30000, image: null },
-  { id: 6,  name: 'Mie Ayam Bakso',      category: 'Makanan', stock: 37,  price: 20000, image: null },
-  { id: 7,  name: 'Jus Alpukat',         category: 'Minuman', stock: 22,  price: 15000, image: null },
-  { id: 8,  name: 'Kacang Goreng',       category: 'Snack',   stock: 5,   price: 5000,  image: null },
-  { id: 9,  name: 'Es Krim Vanila',      category: 'Desert',  stock: 50,  price: 12000, image: null },
-  { id: 10, name: 'Es Jeruk',            category: 'Minuman', stock: 0,   price: 8000,  image: null },
-];
+const categoryMap = {
+  'Foods': 'food',
+  'Drinks': 'drink',
+  'Snacks': 'snack',
+  'Desserts': 'dessert'
+};
 
-const formatRupiah = (value) => 'Rp ' + value.toLocaleString('id-ID');
+const reverseCategoryMap = {
+  'food': 'Foods',
+  'drink': 'Drinks',
+  'snack': 'Snacks',
+  'dessert': 'Desserts'
+};
+
+const formatRupiah = (value) => 'Rp ' + Number(value).toLocaleString('id-ID');
+
+/* Helper to normalize product image URLs */
+const getImageUrl = (path) => {
+  if (!path) return null;
+  if (path.startsWith('http')) return path;
+  // Strip legacy prefixes: /uploads/products/ or uploads/products/
+  const cleanPath = path.replace(/^\/?uploads\/products\//, '');
+  return `${IMAGE_BASE_URL}/${cleanPath}`;
+};
+
+
 
 /* ── Modal ── */
 const ProductModal = ({ isOpen, onClose, onSave, product }) => {
   const [formData, setFormData] = useState(
-    product || { name: '', category: 'Makanan', stock: 0, price: 0, image: null }
+    product || { name: '', category: 'Foods', stock: 0, price: 0, image: null, file: null }
   );
-  const [preview, setPreview] = useState(product?.image || null);
+  const [preview, setPreview] = useState(
+    getImageUrl(product?.image)
+  );
+  const [displayPrice, setDisplayPrice] = useState(
+    product?.price ? product.price.toLocaleString('id-ID') : ''
+  );
   const fileInputRef = useRef(null);
+
+  const isFormValid = 
+    formData.name.trim() !== '' && 
+    formData.price > 0 && 
+    formData.category !== '' &&
+    preview !== null;
 
   if (!isOpen) return null;
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+
+    // 10MB limit
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Maximum file size is 10MB');
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onloadend = () => {
       setPreview(reader.result);
-      setFormData(prev => ({ ...prev, image: reader.result }));
+      setFormData(prev => ({ ...prev, file: file }));
     };
     reader.readAsDataURL(file);
   };
 
   const handleRemoveImage = () => {
     setPreview(null);
-    setFormData(prev => ({ ...prev, image: null }));
+    setFormData(prev => ({ ...prev, image: null, file: null }));
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -126,17 +159,32 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
               <div className="input-group">
                 <label>Stock</label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   value={formData.stock}
-                  onChange={e => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
+                  onChange={e => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    setFormData({ ...formData, stock: val ? parseInt(val) : 0 });
+                  }}
+                  className="no-spinner"
                 />
               </div>
               <div className="input-group">
                 <label>Price (Rp)</label>
                 <input
-                  type="number"
-                  value={formData.price}
-                  onChange={e => setFormData({ ...formData, price: parseInt(e.target.value) || 0 })}
+                  type="text"
+                  inputMode="numeric"
+                  value={displayPrice}
+                  onChange={e => {
+                    const raw = e.target.value.replace(/\./g, '');
+                    if (/^\d*$/.test(raw)) {
+                      const num = parseInt(raw) || 0;
+                      setFormData({ ...formData, price: num });
+                      setDisplayPrice(num === 0 ? '' : num.toLocaleString('id-ID'));
+                    }
+                  }}
+                  placeholder="0"
+                  className="no-spinner"
                 />
               </div>
             </div>
@@ -144,7 +192,11 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
         </div>
 
         <div className="modal-footer">
-          <button className="btn-add btn-full" onClick={() => onSave(formData)}>
+          <button 
+            className={`btn-add btn-full ${!isFormValid ? 'btn-disabled' : ''}`} 
+            onClick={() => isFormValid && onSave(formData)}
+            disabled={!isFormValid}
+          >
             {product ? 'Update Product' : 'Add Product'}
           </button>
         </div>
@@ -155,12 +207,38 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
 
 /* ── Page ── */
 const InventoryPage = () => {
-  const [inventory, setInventory]               = useState(initialInventory);
+  const [inventory, setInventory]               = useState([]);
+  const [loading, setLoading]                   = useState(true);
+  const [actionLoading, setActionLoading]       = useState(false);
+  const [error, setError]                       = useState(null);
   const [isModalOpen, setIsModalOpen]           = useState(false);
   const [editingProduct, setEditingProduct]     = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchTerm, setSearchTerm]             = useState('');
   const [currentPage, setCurrentPage]           = useState(1);
+
+  useEffect(() => {
+    fetchInventory();
+  }, []);
+
+  const fetchInventory = async () => {
+    try {
+      setLoading(true);
+      const data = await getProducts();
+      // Map backend product_name to name if needed, but let's keep it consistent
+      const mapped = data.map(item => ({
+        ...item,
+        name: item.product_name,
+        category: reverseCategoryMap[item.category] || item.category
+      }));
+      setInventory(mapped);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load inventory. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filtered = inventory.filter(item =>
     (selectedCategory === 'All' || item.category === selectedCategory) &&
@@ -182,18 +260,48 @@ const InventoryPage = () => {
   const handleAdd  = () => { setEditingProduct(null); setIsModalOpen(true); };
   const handleEdit = (product) => { setEditingProduct(product); setIsModalOpen(true); };
 
-  const handleSave = (product) => {
-    if (editingProduct) {
-      setInventory(inventory.map(p => p.id === product.id ? product : p));
-    } else {
-      setInventory([...inventory, { ...product, id: Date.now() }]);
-    }
-    setIsModalOpen(false);
+  const toTitleCase = (str) => {
+    return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
-  const handleDelete = (id) => {
+  const handleSave = async (productData) => {
+    try {
+      setActionLoading(true);
+      const formData = new FormData();
+      formData.append('product_name', toTitleCase(productData.name));
+      formData.append('category', categoryMap[productData.category] || productData.category);
+      formData.append('price', productData.price);
+      formData.append('stock', productData.stock);
+      if (productData.file) {
+        formData.append('image', productData.file);
+      }
+
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, formData);
+      } else {
+        await createProduct(formData);
+      }
+      
+      await fetchInventory();
+      setIsModalOpen(false);
+    } catch (err) {
+      alert(err.message || 'Failed to save product');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
-      setInventory(inventory.filter(p => p.id !== id));
+      try {
+        setActionLoading(true);
+        await deleteProduct(id);
+        await fetchInventory();
+      } catch (err) {
+        alert(err.message || 'Failed to delete product');
+      } finally {
+        setActionLoading(false);
+      }
     }
   };
 
@@ -244,63 +352,124 @@ const InventoryPage = () => {
         </div>
 
         <div className="card inventory-table-card">
-          <table className="inventory-table">
-            <thead>
-              <tr>
-                <th className="col-no">No</th>
-                <th className="col-name">Product Name</th>
-                <th className="col-category">Category</th>
-                <th className="col-stock">Current Stock</th>
-                <th className="col-price">Unit Price</th>
-                <th className="col-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((item, index) => {
-                const status = getStockStatus(item.stock);
-                return (
-                  <tr key={item.id}>
-                    <td className="col-no td-muted">{startIdx + index + 1}</td>
-
-                    <td className="col-name">
-                      <span className="product-name-txt">{item.name}</span>
-                    </td>
-
-                    <td className="col-category">
-                      <span className={`category-badge cat-${item.category.toLowerCase()}`}>
-                        {item.category}
-                      </span>
-                    </td>
-
-                    <td className="col-stock">
-                      <div className="stock-status">
-                        <div className="status-dot" style={{ backgroundColor: status.color }} />
-                        <span className="stock-units">{item.stock} units</span>
-                        {status.label && (
-                          <span className={`stock-tag ${status.tag}`}>{status.label}</span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="col-price">
-                      <span className="price-txt">{formatRupiah(item.price)}</span>
-                    </td>
-
-                    <td className="col-actions">
-                      <div className="action-btns">
-                        <button className="action-icon-btn" onClick={() => handleEdit(item)}>
-                          <Edit2 size={16} />
-                        </button>
-                        <button className="action-icon-btn delete" onClick={() => handleDelete(item.id)}>
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
+          {loading ? (
+            <div className="table-loading-state">
+              <Loader2 className="spinner" size={40} />
+              <p>Loading inventory...</p>
+            </div>
+          ) : error ? (
+            <div className="table-error-state">
+              <AlertCircle size={40} color="#dc2626" />
+              <p>{error}</p>
+              <button className="btn-retry" onClick={fetchInventory}>Retry</button>
+            </div>
+          ) : (
+            <table className="inventory-table">
+              <thead>
+                <tr>
+                  <th className="col-no">No</th>
+                  <th className="col-name">Product Name</th>
+                  <th className="col-category">Category</th>
+                   <th className="col-stock">Current Stock</th>
+                  <th className="col-price">Price</th>
+                  <th className="col-date">Last Updated</th>
+                  <th className="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="td-empty">No products found.</td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  pageRows.map((item, index) => {
+                    const status = getStockStatus(item.stock);
+                    const imgSrc = getImageUrl(item.image);
+
+                    return (
+                      <tr key={item.id}>
+                        <td className="col-no td-muted">{startIdx + index + 1}</td>
+
+                        <td className="col-name">
+                          <div className="product-cell">
+                            {imgSrc ? (
+                              <img src={imgSrc} alt="" className="table-product-img" />
+                            ) : (
+                              <div className="table-product-img-placeholder" />
+                            )}
+                            <span className="product-name-txt">{item.name}</span>
+                          </div>
+                        </td>
+
+                        <td className="col-category">
+                          <span className={`category-badge cat-${item.category.toLowerCase()}`}>
+                            {item.category}
+                          </span>
+                        </td>
+
+                        <td className="col-stock">
+                          <div className="stock-status">
+                            <div className="status-dot" style={{ backgroundColor: status.color }} />
+                            <span className="stock-units">{item.stock} portion</span>
+                            {status.label && (
+                              <span className={`stock-tag ${status.tag}`}>{status.label}</span>
+                            )}
+                          </div>
+                        </td>
+
+                         <td className="col-price">
+                          <span className="price-txt">{formatRupiah(item.price)}</span>
+                        </td>
+
+                        <td className="col-date">
+                          <div className="date-cell">
+                            <span className="login-date">
+                              {(() => {
+                                const raw = item.updated_at || item.created_at;
+                                if (!raw) return '-';
+                                const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                                if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+                                return '-';
+                              })()}
+                            </span>
+                            <span className="login-time">
+                              {(() => {
+                                const raw = item.updated_at || item.created_at;
+                                if (!raw) return '-';
+                                const match = String(raw).match(/[T ](\d{2}):(\d{2})/);
+                                if (match) return `${match[1]}:${match[2]}`;
+                                return '-';
+                              })()}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="col-actions">
+                          <div className="action-btns">
+                            <button 
+                              className="action-icon-btn" 
+                              onClick={() => handleEdit(item)}
+                              disabled={actionLoading}
+                            >
+                              <Edit2 size={16} />
+                            </button>
+                            <button 
+                              className="action-icon-btn delete" 
+                              onClick={() => handleDelete(item.id)}
+                              disabled={actionLoading}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
 
           <div className="pagination">
             <div className="pagination-info">
@@ -315,15 +484,23 @@ const InventoryPage = () => {
                 <ChevronLeft size={15} />
               </button>
 
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button
-                  key={p}
-                  className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
-                  onClick={() => goTo(p)}
-                >
-                  {p}
-                </button>
-              ))}
+                  {(() => {
+                    let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+                    let end = Math.min(totalPages, start + 2);
+                    
+                    const pages = [];
+                    for (let i = start; i <= end; i++) pages.push(i);
+                    
+                    return pages.map(p => (
+                      <button
+                        key={p}
+                        className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
+                        onClick={() => goTo(p)}
+                      >
+                        {p}
+                      </button>
+                    ));
+                  })()}
 
               <button
                 className="page-btn"
@@ -333,11 +510,11 @@ const InventoryPage = () => {
                 <ChevronRight size={15} />
               </button>
             </div>
-          </div>
         </div>
       </div>
 
       <ProductModal
+        key={isModalOpen ? (editingProduct?.id || 'new') : 'closed'}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSave}

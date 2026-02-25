@@ -1,9 +1,10 @@
 package routes
 
 import (
-	"github.com/gin-gonic/gin"
 	"backend/controllers"
 	"backend/middleware"
+
+	"github.com/gin-gonic/gin"
 )
 
 func SetupRoutes(r *gin.Engine) {
@@ -42,7 +43,7 @@ func SetupRoutes(r *gin.Engine) {
 	// PRODUCT (admin only)
 	// =========================
 	protected.GET("/products",
-		middleware.RoleMiddleware("admin"),
+		middleware.RoleMiddleware("admin", "cashier"),
 		controllers.GetProducts,
 	)
 
@@ -77,5 +78,10 @@ func SetupRoutes(r *gin.Engine) {
 	protected.DELETE("/users/:id",
 		middleware.RoleMiddleware("admin"),
 		controllers.DeleteUser,
+	)
+
+	protected.PUT("/users/:id",
+		middleware.RoleMiddleware("admin"),
+		controllers.UpdateUser,
 	)
 }

@@ -1,16 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutGrid, FileText, BarChart2, Box, Users, Coins, LogOut, User } from 'lucide-react';
+import { getUser, removeToken } from '../services/api';
 import './MainLayout.css';
 
 const Sidebar = () => {
-  const navItems = [
-    { name: 'Dashboard',       icon: <LayoutGrid size={20} />, path: '/dashboard'  },
-    { name: 'Transaction',     icon: <FileText size={20} />,   path: '/transaction' },
-    { name: 'Report',          icon: <BarChart2 size={20} />,  path: '/report'      },
-    { name: 'Inventory',       icon: <Box size={20} />,        path: '/inventory'   },
-    // { name: 'Management User', icon: <Users size={20} />,      path: '/management'  },
+  const user = getUser();
+  const role = user?.role?.toLowerCase() || 'cashier';
+
+  const allItems = [
+    { name: 'Dashboard',       icon: <LayoutGrid size={20} />, path: '/dashboard',  roles: ['admin', 'cashier'] },
+    { name: 'Transaction',     icon: <FileText size={20} />,   path: '/transaction', roles: ['admin', 'cashier'] },
+    { name: 'Report',          icon: <BarChart2 size={20} />,  path: '/report',      roles: ['admin'] },
+    { name: 'Inventory',       icon: <Box size={20} />,        path: '/inventory',   roles: ['admin'] },
+    { name: 'User Management', icon: <Users size={20} />,      path: '/user-management', roles: ['admin'] },
   ];
+
+  const navItems = allItems.filter(item => item.roles.includes(role));
 
   return (
     <aside className="sidebar">
@@ -44,6 +50,11 @@ const Header = () => {
   const [open, setOpen] = useState(false);
   const popupRef        = useRef(null);
   const navigate        = useNavigate();
+  const user            = getUser();
+
+  const userName = user?.user_name || 'User';
+  const roleName = user?.role === 'admin' ? 'Administrator' : 'Cashier';
+  const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=fce8d5&color=d68c45&bold=true`;
 
   // Close popup when clicking outside
   useEffect(() => {
@@ -58,6 +69,8 @@ const Header = () => {
 
   const handleLogout = () => {
     setOpen(false);
+    removeToken();
+    localStorage.removeItem('user');
     navigate('/login');
   };
 
@@ -69,12 +82,12 @@ const Header = () => {
           onClick={() => setOpen(prev => !prev)}
         >
           <div className="user-info">
-            <span className="user-name">Alexander Wright</span>
-            <span className="user-role">Administrator</span>
+            <span className="user-name">{userName}</span>
+            <span className="user-role">{roleName}</span>
           </div>
           <div className={`user-avatar ${open ? 'avatar-active' : ''}`}>
             <img
-              src="https://ui-avatars.com/api/?name=Alexander+Wright&background=fce8d5&color=d68c45"
+              src={avatarUrl}
               alt="Avatar"
             />
           </div>
@@ -87,13 +100,13 @@ const Header = () => {
             <div className="popup-user-row">
               <div className="popup-avatar">
                 <img
-                  src="https://ui-avatars.com/api/?name=Alexander+Wright&background=fce8d5&color=d68c45"
+                  src={avatarUrl}
                   alt="Avatar"
                 />
               </div>
               <div>
-                <span className="popup-name">Alexander Wright</span>
-                <span className="popup-role">Administrator</span>
+                <span className="popup-name">{userName}</span>
+                <span className="popup-role">{roleName}</span>
               </div>
             </div>
 

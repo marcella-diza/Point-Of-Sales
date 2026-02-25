@@ -119,6 +119,14 @@
   background: #0069d9;
 }
 
+.btn-add.btn-disabled {
+  background-color: #cbd5e1 !important;
+  color: #64748b !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
 /* ── Table card ── */
 .inventory-table-card {
   padding: 0;
@@ -132,12 +140,13 @@
 }
 
 /* Column widths — col-name dibatasi 280px agar tidak terlalu jauh dari category */
-.inventory-table .col-no       { width: 60px;  text-align: center; }
-.inventory-table .col-name     { width: 280px; }
-.inventory-table .col-category { width: 130px; text-align: center; }
-.inventory-table .col-stock    { width: 230px; }
-.inventory-table .col-price    { width: 140px; }
-.inventory-table .col-actions  { width: 100px; text-align: right; }
+.inventory-table .col-no       { width: 50px;  text-align: center; }
+.inventory-table .col-name     { width: 240px; }
+.inventory-table .col-category { width: 110px; text-align: center; }
+.inventory-table .col-stock    { width: 140px; }
+.inventory-table .col-price    { width: 120px; }
+.inventory-table .col-date     { width: 140px; }
+.inventory-table .col-actions  { width: 80px;  text-align: right; }
 
 .inventory-table th {
   padding: 14px 20px;
@@ -177,6 +186,29 @@
   font-size: 14px;
 }
 
+.product-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.table-product-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+}
+
+.table-product-img-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+}
+
 /* Category badge */
 .category-badge {
   display: inline-block;
@@ -186,10 +218,10 @@
   font-weight: 600;
 }
 
-.cat-makanan { background: #eff6ff; color: #1d4ed8; }
-.cat-minuman { background: #f0fdf4; color: #15803d; }
-.cat-snack   { background: #fef2f2; color: #b91c1c; }
-.cat-desert  { background: #fffbeb; color: #b45309; }
+.cat-foods    { background: #eff6ff; color: #1d4ed8; }
+.cat-drinks   { background: #f0fdf4; color: #15803d; }
+.cat-snacks   { background: #fef2f2; color: #b91c1c; }
+.cat-desserts { background: #fffbeb; color: #b45309; }
 
 /* Stock status */
 .stock-status {

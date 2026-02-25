@@ -7,6 +7,8 @@ import DashboardPage from './pages/DashboardPage';
 import TransactionPage from './pages/TransactionPage';
 import ReportPage from './pages/ReportPage';
 import InventoryPage from './pages/InventoryPage';
+import UserManagementPage from './pages/UserManagementPage';
+import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
   return (
@@ -15,10 +17,49 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/transaction" element={<TransactionPage />} />
-        <Route path="/report" element={<ReportPage />} />
-        <Route path="/inventory" element={<InventoryPage />} />
+        
+        {/* Protected Routes */}
+        <Route 
+          path="/dashboard" 
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'cashier']}>
+              <DashboardPage />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/transaction" 
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'cashier']}>
+              <TransactionPage />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/report" 
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <ReportPage />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/inventory" 
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <InventoryPage />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/user-management" 
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <UserManagementPage />
+            </ProtectedRoute>
+          } 
+        />
+        
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
     </Router>

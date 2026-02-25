@@ -3,11 +3,12 @@ package controllers
 import (
 	"net/http"
 	"regexp"
-	
-	"github.com/gin-gonic/gin"
-	"golang.org/x/crypto/bcrypt"
+
 	"backend/config"
 	"backend/models"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func GetUsers(c *gin.Context) {
@@ -97,4 +98,57 @@ func DeleteUser(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "User deleted"})
+}
+
+func UpdateUser(c *gin.Context) {
+	id := c.Param("id")
+	var user models.User
+
+	if err := config.DB.First(&user, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "User not found"})
+		return
+	}
+
+	var req struct {
+		UserName string `json:"user_name"`
+		Email    string `json:"email"`
+		Role     string `json:"role"`
+		Password string `json:"password"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Update fields if provided
+	if req.UserName != "" {
+		user.UserName = req.UserName
+	}
+	if req.Email != "" {
+		user.Email = req.Email
+	}
+	if req.Role != "" {
+		user.Role = req.Role
+	}
+	if req.Password != "" {
+		if !validatePassword(req.Password) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Password minimal 8 karakter, mengandung huruf besar, huruf kecil, angka, dan simbol",
+			})
+			return
+		}
+		hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		user.Password = string(hashedPassword)
+	}
+
+	if err := config.DB.Save(&user).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// kosongkan password sebelum kirim response
+	user.Password = ""
+
+	c.JSON(http.StatusOK, user)
 }

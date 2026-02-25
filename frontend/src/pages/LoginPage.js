@@ -1,21 +1,35 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, HelpCircle, Coins } from 'lucide-react';
+import { Eye, EyeOff, LogIn, HelpCircle, Coins, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { login, setToken, setUser } from '../services/api';
 import './LoginPage.css';
 
 const LoginPage = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     username: '',
     password: ''
   });
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    // Simulate login
-    navigate('/dashboard');
+    setLoading(true);
+    setError('');
+
+    try {
+      const data = await login(formData.username, formData.password);
+      setToken(data.token);
+      setUser(data.user);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message || 'Invalid email or password');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -42,14 +56,16 @@ const LoginPage = () => {
         <p className="subtitle">Please enter your credentials to continue.</p>
 
         <form onSubmit={handleLogin}>
+          {error && <div className="error-message">{error}</div>}
           <div className="form-group">
             <label>Username</label>
             <div className="input-wrapper">
               <input 
                 type="text" 
-                placeholder="e.g. admin_jdoe" 
+                placeholder="e.g. admin" 
                 value={formData.username}
                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                required
               />
             </div>
           </div>
@@ -77,8 +93,12 @@ const LoginPage = () => {
             <Link to="/forgot-password" title="Forgot Password?" className="forgot-password">Forgot Password?</Link>
           </div>
 
-          <button type="submit" className="btn-signin">
-            Sign In <LogIn size={18} />
+          <button type="submit" className="btn-signin" disabled={loading}>
+            {loading ? (
+              <>Processing... <Loader2 size={18} className="animate-spin" /></>
+            ) : (
+              <>Sign In <LogIn size={18} /></>
+            )}
           </button>
         </form>
 

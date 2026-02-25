@@ -1,36 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getProducts, createTransaction, IMAGE_BASE_URL } from '../services/api';
 import './TransactionPage.css';
 
-const productsData = [
-  { id: 1,  name: 'Nasi Goreng Spesial', price: 25000, stock: 45,  category: 'Makanan' },
-  { id: 2,  name: 'Mie Ayam Bakso',      price: 20000, stock: 32,  category: 'Makanan' },
-  { id: 3,  name: 'Sate Ayam',           price: 30000, stock: 54,  category: 'Makanan' },
-  { id: 4,  name: 'Es Teh Manis',        price: 5000,  stock: 120, category: 'Minuman' },
-  { id: 5,  name: 'Jus Alpukat',         price: 15000, stock: 28,  category: 'Minuman' },
-  { id: 6,  name: 'Es Jeruk',            price: 8000,  stock: 40,  category: 'Minuman' },
-  { id: 7,  name: 'Keripik Tempe',       price: 10000, stock: 15,  category: 'Snack'   },
-  { id: 8,  name: 'Kacang Goreng',       price: 5000,  stock: 22,  category: 'Snack'   },
-  { id: 9,  name: 'Pudding Cokelat',     price: 15000, stock: 10,  category: 'Desert'  },
-  { id: 10, name: 'Es Krim Vanila',      price: 12000, stock: 50,  category: 'Desert'  },
-];
+const getImageUrl = (path) => {
+  if (!path) return null;
+  if (path.startsWith('http')) return path;
+  const cleanPath = path.replace(/^\/?uploads\/products\//, '');
+  return `${IMAGE_BASE_URL}/${cleanPath}`;
+};
 
-const categories = ['All', 'Makanan', 'Minuman', 'Snack', 'Desert'];
+const categories = ['All', 'Foods', 'Drinks', 'Snacks', 'Desserts'];
 const PAYMENT_METHODS = ['Cash', 'QRIS'];
 
-const formatRupiah = (value) => 'Rp ' + Math.floor(value).toLocaleString('id-ID');
+const CAT_MAP = {
+  food: 'Foods',
+  drink: 'Drinks',
+  snack: 'Snacks',
+  dessert: 'Desserts'
+};
+
+const toTitleCase = (str) => {
+  if (!str) return '';
+  return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+};
+
+const formatRupiah = (value) => 'Rp ' + Math.floor(value || 0).toLocaleString('id-ID');
 
 const CAT_CLASS = {
-  Makanan: 'cat-makanan',
-  Minuman: 'cat-minuman',
-  Snack:   'cat-snack',
-  Desert:  'cat-desert',
+  Foods: 'cat-makanan',
+  Drinks: 'cat-minuman',
+  Snacks:   'cat-snack',
+  Desserts:  'cat-desert',
 };
 
 /* ── Payment Modal ── */
-const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }) => {
+const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, isProcessing }) => {
   const [method,       setMethod]       = useState('Cash');
   const [amountStr,    setAmountStr]    = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -39,7 +47,8 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
 
   const paid   = parseInt(amountStr.replace(/\D/g, '')) || 0;
   const change = paid - total;
-  const canPay = (method === 'QRIS' || paid >= total) && customerName.trim() !== '';
+  const isAmountSufficient = method === 'QRIS' || paid >= total;
+  const canPay = isAmountSufficient && customerName.trim() !== '';
 
   const handleAmountChange = (e) => {
     const raw = e.target.value.replace(/\D/g, '');
@@ -68,7 +77,6 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
         animate={{ opacity: 1, scale: 1 }}
         className="pay-modal"
       >
-        {/* Header */}
         <div className="pay-modal-header">
           <h3>Payment Order</h3>
           <button className="icon-btn" onClick={handleClose}><X size={20} /></button>
@@ -78,11 +86,16 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
           {/* Left: order summary */}
           <div className="pay-left">
             <p className="pay-section-label">Order Summary</p>
-
             <div className="pay-items-list">
               {cart.map(item => (
                 <div key={item.id} className="pay-item-row">
-                  <div className="pay-item-img" />
+                  <div className="pay-item-img">
+                    {item.image ? (
+                      <img src={getImageUrl(item.image)} alt={item.name} />
+                    ) : (
+                      <div className="product-img-placeholder" />
+                    )}
+                  </div>
                   <div className="pay-item-info">
                     <span className="pay-item-name">{item.name}</span>
                     <span className="pay-item-sub">{formatRupiah(item.price)} × {item.qty}</span>
@@ -91,9 +104,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
                 </div>
               ))}
             </div>
-
             <div className="pay-divider" />
-
             <div className="pay-summary-row">
               <span>Subtotal</span>
               <span>{formatRupiah(subtotal)}</span>
@@ -108,14 +119,12 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
             </div>
           </div>
 
-          {/* Divider */}
           <div className="pay-col-divider" />
 
           {/* Right: payment inputs */}
           <div className="pay-right">
             <p className="pay-section-label">Payment Details</p>
 
-            {/* Payment method */}
             <div className="pay-input-group">
               <label>Payment Method</label>
               <div className="pay-method-btns">
@@ -133,7 +142,6 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
               </div>
             </div>
 
-            {/* Amount paid — only for Cash */}
             {method === 'Cash' && (
               <>
                 <div className="pay-input-group">
@@ -146,26 +154,24 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
                       placeholder="0"
                       value={amountStr}
                       onChange={handleAmountChange}
-                      className={paid > 0 && !canPay ? 'input-error' : ''}
+                      className={paid > 0 && !isAmountSufficient ? 'input-error' : ''}
                     />
                   </div>
-                  {paid > 0 && !canPay && (
+                  {paid > 0 && !isAmountSufficient && (
                     <span className="pay-error-hint">
                       Amount is less than total by {formatRupiah(total - paid)}
                     </span>
                   )}
                 </div>
-
                 <div className="pay-input-group">
                   <label>Change</label>
-                  <div className={`pay-change-box ${canPay && paid > 0 ? 'has-change' : ''}`}>
-                    <span>{canPay && paid > 0 ? formatRupiah(change) : 'Rp 0'}</span>
+                  <div className={`pay-change-box ${isAmountSufficient && paid > 0 ? 'has-change' : ''}`}>
+                    <span>{isAmountSufficient && paid > 0 ? formatRupiah(change) : 'Rp 0'}</span>
                   </div>
                 </div>
               </>
             )}
 
-            {/* QRIS info */}
             {method === 'QRIS' && (
               <div className="pay-qris-info">
                 <div className="qris-icon">
@@ -176,7 +182,6 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
               </div>
             )}
 
-            {/* ── Nama Pemesan — selalu tampil di bawah ── */}
             <div className="pay-input-group">
               <label>Customer Name</label>
               <div className="pay-name-wrap">
@@ -189,19 +194,17 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total }
                 />
               </div>
             </div>
-
           </div>
         </div>
 
-        {/* Footer */}
         <div className="pay-modal-footer">
           <button className="btn-close-pay" onClick={handleClose}>Close</button>
           <button
             className="btn-confirm-pay"
-            disabled={!canPay}
+            disabled={!canPay || isProcessing}
             onClick={handleConfirm}
           >
-            Confirm Payment
+            {isProcessing ? <Loader2 className="animate-spin" size={18} /> : 'Confirm Payment'}
           </button>
         </div>
       </motion.div>
@@ -227,31 +230,81 @@ const SuccessToast = ({ show }) => (
 
 /* ── Main Page ── */
 const TransactionPage = () => {
+  const [products,         setProducts]         = useState([]);
+  const [loading,          setLoading]          = useState(true);
+  const [error,            setError]            = useState(null);
   const [searchTerm,       setSearchTerm]       = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cart,             setCart]             = useState([]);
   const [payModalOpen,     setPayModalOpen]     = useState(false);
   const [showToast,        setShowToast]        = useState(false);
+  const [isProcessing,     setIsProcessing]     = useState(false);
+  const [currentPage,      setCurrentPage]      = useState(1);
+  const productsPerPage = 8;
 
-  const filteredProducts = productsData.filter(p =>
-    (selectedCategory === 'All' || p.category === selectedCategory) &&
-    p.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  useEffect(() => {
+    fetchProducts();
+  }, []);
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      const data = await getProducts();
+      setProducts(data);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load products');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearchChange = (val) => { setSearchTerm(val); setCurrentPage(1); };
+  const handleCategoryChange = (cat) => { setSelectedCategory(cat); setCurrentPage(1); };
+
+  const filteredProducts = products.filter(p => {
+    const uiCategory = CAT_MAP[p.category] || p.category;
+    return (selectedCategory === 'All' || uiCategory === selectedCategory) &&
+      p.product_name.toLowerCase().includes(searchTerm.toLowerCase());
+  });
+
+  const totalPages          = Math.ceil(filteredProducts.length / productsPerPage);
+  const indexOfLastProduct  = currentPage * productsPerPage;
+  const indexOfFirstProduct = indexOfLastProduct - productsPerPage;
+  const currentProducts     = filteredProducts.slice(indexOfFirstProduct, indexOfLastProduct);
+
+  const goToPage = (pageNumber) => {
+    if (pageNumber >= 1 && pageNumber <= totalPages) setCurrentPage(pageNumber);
+  };
 
   const addToCart = (product) => {
     const existing = cart.find(item => item.id === product.id);
     if (existing) {
+      if (existing.qty >= product.stock) { alert('Stock limit reached'); return; }
       setCart(cart.map(item =>
         item.id === product.id ? { ...item, qty: item.qty + 1 } : item
       ));
     } else {
-      setCart([...cart, { ...product, qty: 1 }]);
+      if (product.stock <= 0) { alert('Product out of stock'); return; }
+      setCart([...cart, {
+        id: product.id,
+        name: product.product_name,
+        price: product.price,
+        qty: 1,
+        image: product.image,
+        stock: product.stock
+      }]);
     }
   };
 
   const updateQty = (id, delta) => {
     setCart(cart.map(item => {
-      if (item.id === id) return { ...item, qty: Math.max(1, item.qty + delta) };
+      if (item.id === id) {
+        const newQty = Math.max(1, item.qty + delta);
+        if (newQty > item.stock) { alert('Stock limit reached'); return item; }
+        return { ...item, qty: newQty };
+      }
       return item;
     }));
   };
@@ -262,11 +315,29 @@ const TransactionPage = () => {
   const tax      = subtotal * 0.1;
   const total    = subtotal + tax;
 
-  const handleConfirmPayment = () => {
-    setPayModalOpen(false);
-    setCart([]);
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 3000);
+  const handleConfirmPayment = async (payData) => {
+    try {
+      setIsProcessing(true);
+      const payload = {
+        payment_method: payData.method.toLowerCase(),
+        customer_name: toTitleCase(payData.customerName),
+        pay: parseFloat(payData.paid) || total,
+        items: cart.map(item => ({
+          product_id: parseInt(item.id),
+          qty: item.qty
+        }))
+      };
+      await createTransaction(payload);
+      setPayModalOpen(false);
+      setCart([]);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 3000);
+      fetchProducts();
+    } catch (err) {
+      alert(err.message || 'Failed to process transaction');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (
@@ -286,7 +357,7 @@ const TransactionPage = () => {
               type="text"
               placeholder="Search products..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
             />
           </div>
 
@@ -295,38 +366,100 @@ const TransactionPage = () => {
               <button
                 key={cat}
                 className={`category-tag ${selectedCategory === cat ? 'active' : ''}`}
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => handleCategoryChange(cat)}
               >
                 {cat}
               </button>
             ))}
           </div>
 
-          <div className="product-grid">
-            {filteredProducts.map(product => (
-              <motion.div
-                layout
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                key={product.id}
-                className="product-card"
-                onClick={() => addToCart(product)}
-              >
-                <div className="product-image">
-                  <div className="product-img-placeholder" />
+          {/* ── Grid + Pagination dibungkus satu wrapper ── */}
+          <div className="product-grid-wrapper">
+            <div className="product-grid">
+              {loading ? (
+                <div className="tx-loading">
+                  <Loader2 className="spinner" size={40} />
+                  <p>Loading products...</p>
                 </div>
-                <div className="product-info">
-                  <span className={`prod-cat-badge ${CAT_CLASS[product.category] || ''}`}>
-                    {product.category}
-                  </span>
-                  <h4>{product.name}</h4>
-                  <div className="product-meta">
-                    <span className="price">{formatRupiah(product.price)}</span>
-                    <span className="stock">Stock: {product.stock}</span>
-                  </div>
+              ) : error ? (
+                <div className="tx-error">
+                  <AlertCircle size={40} />
+                  <p>{error}</p>
+                  <button onClick={fetchProducts}>Retry</button>
                 </div>
-              </motion.div>
-            ))}
+              ) : currentProducts.length === 0 ? (
+                <div className="tx-empty">No products found.</div>
+              ) : (
+                currentProducts.map(product => {
+                  const uiCategory = CAT_MAP[product.category] || product.category;
+                  return (
+                    <motion.div
+                      layout
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      key={product.id}
+                      className={`product-card ${product.stock <= 0 ? 'out-of-stock' : ''}`}
+                      onClick={() => product.stock > 0 && addToCart(product)}
+                    >
+                      <div className="product-image">
+                        {product.image ? (
+                          <img src={getImageUrl(product.image)} alt={product.product_name} />
+                        ) : (
+                          <div className="product-img-placeholder" />
+                        )}
+                      </div>
+                      <div className="product-info">
+                        <span className={`prod-cat-badge ${CAT_CLASS[uiCategory] || ''}`}>
+                          {uiCategory}
+                        </span>
+                        <h4>{product.product_name}</h4>
+                        <div className="product-meta">
+                          <span className="price">{formatRupiah(product.price)}</span>
+                          <span className="stock">Stock: {product.stock}</span>
+                        </div>
+                      </div>
+                    </motion.div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Pagination — selalu di pojok kanan bawah wrapper */}
+            {totalPages > 1 && (
+              <div className="product-pagination">
+                <button
+                  className="page-btn"
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft size={15} />
+                </button>
+
+                {(() => {
+                  let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+                  let end   = Math.min(totalPages, start + 2);
+                  const pages = [];
+                  for (let i = start; i <= end; i++) pages.push(i);
+                  return pages.map(p => (
+                    <button
+                      key={p}
+                      className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
+                      onClick={() => goToPage(p)}
+                    >
+                      {p}
+                    </button>
+                  ));
+                })()}
+
+                <button
+                  className="page-btn"
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -347,7 +480,13 @@ const TransactionPage = () => {
                   key={item.id}
                   className="cart-item"
                 >
-                  <div className="item-img" />
+                  <div className="item-img">
+                    {item.image ? (
+                      <img src={getImageUrl(item.image)} alt={item.name} />
+                    ) : (
+                      <div className="product-img-placeholder" />
+                    )}
+                  </div>
                   <div className="item-details">
                     <h5>{item.name}</h5>
                     <span className="item-price">{formatRupiah(item.price * item.qty)}</span>
@@ -411,6 +550,7 @@ const TransactionPage = () => {
         subtotal={subtotal}
         tax={tax}
         total={total}
+        isProcessing={isProcessing}
       />
 
       <SuccessToast show={showToast} />

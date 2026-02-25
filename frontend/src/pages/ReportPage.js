@@ -1,150 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import MainLayout from '../layouts/MainLayout';
 import {
   CreditCard, ShoppingBag, Wallet,
   Search, FileSpreadsheet, FileText,
   ChevronDown, ChevronLeft, ChevronRight,
-  Eye, X
+  Eye, X, Loader2, AlertCircle
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getReports } from '../services/api';
 import './ReportPage.css';
 
 const ROWS_PER_PAGE = 5;
 
-const reportStats = [
-  {
-    label: 'Total Revenue',
-    value: 'Rp 332.100.000',
-    trend: '+12%',
-    avg: 'Rp 11.451.724 Average',
-    icon: <CreditCard size={22} color="#007bff" />,
-    bg: '#eef6ff',
-  },
-  {
-    label: 'Products Sold',
-    value: '108 Products',
-    trend: null,
-    avg: '4 Average Per Day',
-    icon: <ShoppingBag size={22} color="#10b981" />,
-    bg: '#ecfdf5',
-  },
-  {
-    label: 'Top Payment Method',
-    value: 'Cash',
-    trend: null,
-    avg: '42 Transactions',
-    icon: <Wallet size={22} color="#f59e0b" />,
-    bg: '#fffbeb',
-  },
-];
+const formatRupiah = (val) => 'Rp ' + Math.floor(val || 0).toLocaleString('id-ID');
 
-const tableData = [
-  {
-    no: 1, code: 'ORD-001', customer: 'Budi Santoso',
-    method: 'Cash', date: '30-09-2024', time: '11:00:00',
-    createdBy: 'Alexander Wright',
-    items: [
-      { name: 'Nasi Goreng Spesial', qty: 2, price: 25000 },
-      { name: 'Es Teh Manis',        qty: 2, price: 5000  },
-    ],
-  },
-  {
-    no: 2, code: 'ORD-002', customer: 'Siti Rahayu',
-    method: 'QRIS', date: '30-09-2024', time: '11:22:10',
-    createdBy: 'Alexander Wright',
-    items: [
-      { name: 'Mie Ayam Bakso', qty: 1, price: 20000 },
-      { name: 'Jus Alpukat',    qty: 1, price: 15000 },
-    ],
-  },
-  {
-    no: 3, code: 'ORD-003', customer: 'Ahmad Fauzi',
-    method: 'Cash', date: '30-09-2024', time: '12:05:33',
-    createdBy: 'Dewi Lestari',
-    items: [
-      { name: 'Sate Ayam',     qty: 1, price: 30000 },
-      { name: 'Es Jeruk',      qty: 2, price: 8000  },
-      { name: 'Keripik Tempe', qty: 1, price: 10000 },
-    ],
-  },
-  {
-    no: 4, code: 'ORD-004', customer: 'Dewi Lestari',
-    method: 'QRIS', date: '30-09-2024', time: '13:10:00',
-    createdBy: 'Budi Santoso',
-    items: [
-      { name: 'Pudding Cokelat', qty: 2, price: 15000 },
-      { name: 'Es Krim Vanila',  qty: 1, price: 12000 },
-    ],
-  },
-  {
-    no: 5, code: 'ORD-005', customer: 'Eko Prasetyo',
-    method: 'Cash', date: '30-09-2024', time: '14:20:05',
-    createdBy: 'Alexander Wright',
-    items: [
-      { name: 'Nasi Goreng Spesial', qty: 3, price: 25000 },
-      { name: 'Sate Ayam',           qty: 2, price: 30000 },
-      { name: 'Es Teh Manis',        qty: 3, price: 5000  },
-    ],
-  },
-  {
-    no: 6, code: 'ORD-006', customer: 'Fitri Handayani',
-    method: 'Cash', date: '30-09-2024', time: '15:05:44',
-    createdBy: 'Dewi Lestari',
-    items: [
-      { name: 'Kacang Goreng', qty: 3, price: 5000  },
-      { name: 'Jus Alpukat',   qty: 2, price: 15000 },
-    ],
-  },
-  {
-    no: 7, code: 'ORD-007', customer: 'Gunawan Hadi',
-    method: 'QRIS', date: '30-09-2024', time: '15:40:22',
-    createdBy: 'Budi Santoso',
-    items: [
-      { name: 'Mie Ayam Bakso', qty: 2, price: 20000 },
-      { name: 'Es Krim Vanila', qty: 2, price: 12000 },
-    ],
-  },
-  {
-    no: 8, code: 'ORD-008', customer: 'Hani Kusuma',
-    method: 'Cash', date: '01-10-2024', time: '09:15:00',
-    createdBy: 'Alexander Wright',
-    items: [
-      { name: 'Keripik Tempe', qty: 2, price: 10000 },
-      { name: 'Kacang Goreng', qty: 2, price: 5000  },
-      { name: 'Es Teh Manis',  qty: 2, price: 5000  },
-    ],
-  },
-  {
-    no: 9, code: 'ORD-009', customer: 'Irwan Saputra',
-    method: 'QRIS', date: '01-10-2024', time: '10:30:00',
-    createdBy: 'Dewi Lestari',
-    items: [
-      { name: 'Sate Ayam',       qty: 2, price: 30000 },
-      { name: 'Pudding Cokelat', qty: 1, price: 15000 },
-      { name: 'Jus Alpukat',     qty: 2, price: 15000 },
-    ],
-  },
-  {
-    no: 10, code: 'ORD-010', customer: 'Julia Wati',
-    method: 'Cash', date: '01-10-2024', time: '11:45:00',
-    createdBy: 'Budi Santoso',
-    items: [
-      { name: 'Nasi Goreng Spesial', qty: 1, price: 25000 },
-      { name: 'Es Jeruk',            qty: 2, price: 8000  },
-    ],
-  },
-];
+const CAT_MAP = {
+  food: 'Foods',
+  drink: 'Drinks',
+  snack: 'Snacks',
+  dessert: 'Desserts'
+};
 
-const getSubtotal = (items) => items.reduce((acc, i) => acc + i.price * i.qty, 0);
-const formatRupiah = (val) => 'Rp ' + Math.floor(val).toLocaleString('id-ID');
+const toTitleCase = (str) => {
+  if (!str) return '';
+  return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+};
 
 const METHOD_STYLE = {
-  QRIS: { background: '#eef2ff', color: '#6366f1' },
-  Cash: { background: '#f1f5f9', color: '#64748b' },
+  qris: { background: '#eef2ff', color: '#6366f1' },
+  cash: { background: '#f1f5f9', color: '#64748b' },
 };
 
 const getInitials = (name) =>
-  name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+  (name || 'A').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
 
 const AVATAR_COLORS = [
   { bg: '#dbeafe', color: '#2563eb' },
@@ -163,9 +51,19 @@ const getAvatarColor = (name) => {
 /* ── Detail Modal ── */
 const DetailModal = ({ order, onClose }) => {
   if (!order) return null;
-  const subtotal = getSubtotal(order.items);
-  const tax      = subtotal * 0.1;
-  const total    = subtotal + tax;
+  const subtotal = order.sub_total;
+  const tax      = order.tax;
+  const total    = order.total;
+
+  const rawDt = order.created_at;
+  let dateStr = '-';
+  let timeStr = '-';
+  if (rawDt) {
+    const dMatch = String(rawDt).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (dMatch) dateStr = `${dMatch[3]}-${dMatch[2]}-${dMatch[1]}`;
+    const tMatch = String(rawDt).match(/[T ](\d{2}):(\d{2}):(\d{2})/);
+    if (tMatch) timeStr = `${tMatch[1]}:${tMatch[2]}:${tMatch[3]}`;
+  }
 
   return (
     <div className="modal-overlay">
@@ -178,7 +76,7 @@ const DetailModal = ({ order, onClose }) => {
         <div className="detail-modal-header">
           <div>
             <h3>Order Detail</h3>
-            <span className="detail-order-code">{order.code}</span>
+            <span className="detail-order-code">{order.invoice_number}</span>
           </div>
           <button className="icon-btn" onClick={onClose}><X size={20} /></button>
         </div>
@@ -187,21 +85,21 @@ const DetailModal = ({ order, onClose }) => {
         <div className="detail-meta-row">
           <div className="detail-meta-item">
             <span className="meta-label">Customer</span>
-            <span className="meta-value">{order.customer}</span>
+            <span className="meta-value">{toTitleCase(order.customer_name) || 'Generic'}</span>
           </div>
           <div className="detail-meta-item">
             <span className="meta-label">Payment</span>
-            <span className="badge-method" style={METHOD_STYLE[order.method] || METHOD_STYLE.Cash}>
-              {order.method}
+            <span className="badge-method" style={METHOD_STYLE[order.payment_method] || METHOD_STYLE.cash}>
+              {order.payment_method.toUpperCase()}
             </span>
           </div>
           <div className="detail-meta-item">
             <span className="meta-label">Created By</span>
-            <span className="meta-value">{order.createdBy}</span>
+            <span className="meta-value">{order.user?.user_name || 'Admin'}</span>
           </div>
           <div className="detail-meta-item">
             <span className="meta-label">Date &amp; Time</span>
-            <span className="meta-value">{order.date} · {order.time}</span>
+            <span className="meta-value">{dateStr} · {timeStr}</span>
           </div>
         </div>
 
@@ -217,12 +115,12 @@ const DetailModal = ({ order, onClose }) => {
               </tr>
             </thead>
             <tbody>
-              {order.items.map((item, i) => (
+              {order.transaction_details.map((item, i) => (
                 <tr key={i}>
-                  <td className="detail-product-name">{item.name}</td>
+                  <td className="detail-product-name">{item.product.product_name}</td>
                   <td className="td-center">{item.qty}</td>
                   <td className="td-right">{formatRupiah(item.price)}</td>
-                  <td className="td-right detail-item-total">{formatRupiah(item.price * item.qty)}</td>
+                  <td className="td-right detail-item-total">{formatRupiah(item.sub_total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -251,14 +149,73 @@ const DetailModal = ({ order, onClose }) => {
 
 /* ── Page ── */
 const ReportPage = () => {
-  const [search, setSearch]           = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [viewOrder, setViewOrder]     = useState(null);
+  const [reports,      setReports]      = useState([]);
+  const [loading,      setLoading]      = useState(true);
+  const [error,        setError]        = useState(null);
+  const [search,       setSearch]       = useState('');
+  const [currentPage,  setCurrentPage]  = useState(1);
+  const [viewOrder,    setViewOrder]    = useState(null);
 
-  const filtered = tableData.filter(item =>
-    item.customer.toLowerCase().includes(search.toLowerCase()) ||
-    item.code.toLowerCase().includes(search.toLowerCase())
+  useEffect(() => {
+    fetchReports();
+  }, []);
+
+  const fetchReports = async () => {
+    try {
+      setLoading(true);
+      const data = await getReports();
+      setReports(data || []);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load reports');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filtered = reports.filter(item =>
+    (item.customer_name && item.customer_name.toLowerCase().includes(search.toLowerCase())) ||
+    item.invoice_number.toLowerCase().includes(search.toLowerCase())
   );
+
+  // Stats calculation
+  const totalRevenue    = filtered.reduce((acc, r) => acc + r.total, 0);
+  const totalItems      = filtered.reduce((acc, r) => acc + r.transaction_details.reduce((sum, d) => sum + d.qty, 0), 0);
+  
+  const paymentCounts = filtered.reduce((acc, r) => {
+    acc[r.payment_method] = (acc[r.payment_method] || 0) + 1;
+    return acc;
+  }, {});
+
+  const topMethod = Object.entries(paymentCounts).sort((a,b) => b[1] - a[1])[0] || ['None', 0];
+
+  const reportStatsDisplay = [
+    {
+      label: 'Total Revenue',
+      value: formatRupiah(totalRevenue),
+      trend: null,
+      avg: `${formatRupiah(totalRevenue / (filtered.length || 1))} Average`,
+      icon: <CreditCard size={22} color="#007bff" />,
+      bg: '#eef6ff',
+    },
+    {
+      label: 'Products Sold',
+      value: `${totalItems} Products`,
+      trend: null,
+      avg: `${(totalItems / (filtered.length || 1)).toFixed(1)} Average Per Order`,
+      icon: <ShoppingBag size={22} color="#10b981" />,
+      bg: '#ecfdf5',
+    },
+    {
+      label: 'Top Payment Method',
+      value: topMethod[0].toUpperCase(),
+      trend: null,
+      avg: `${topMethod[1]} Transactions`,
+      icon: <Wallet size={22} color="#f59e0b" />,
+      bg: '#fffbeb',
+    },
+  ];
 
   const totalPages = Math.ceil(filtered.length / ROWS_PER_PAGE);
   const startIdx   = (currentPage - 1) * ROWS_PER_PAGE;
@@ -285,7 +242,7 @@ const ReportPage = () => {
 
         {/* Stats */}
         <div className="report-stats">
-          {reportStats.map((stat, i) => (
+          {reportStatsDisplay.map((stat, i) => (
             <div key={i} className="card report-stat-card">
               <div className="report-stat-icon" style={{ backgroundColor: stat.bg }}>
                 {stat.icon}
@@ -352,48 +309,88 @@ const ReportPage = () => {
               </tr>
             </thead>
             <tbody>
-              {pageRows.map(item => {
-                const avatarColor = getAvatarColor(item.createdBy);
-                return (
-                  <tr key={item.no}>
-                    <td className="col-no td-muted">{item.no}</td>
-                    <td className="col-code">
-                      <span className="order-code-txt">{item.code}</span>
-                    </td>
-                    <td className="col-customer">
-                      <span className="product-name-txt">{item.customer}</span>
-                    </td>
-                    <td className="col-total">
-                      <span className="price-txt">{formatRupiah(getSubtotal(item.items) * 1.1)}</span>
-                    </td>
-                    <td className="col-method">
-                      <span className="badge-method" style={METHOD_STYLE[item.method] || METHOD_STYLE.Cash}>
-                        {item.method}
-                      </span>
-                    </td>
-                    <td className="col-created">
-                      <div className="created-by-cell">
-                        <div
-                          className="creator-avatar"
-                          style={{ background: avatarColor.bg, color: avatarColor.color }}
-                        >
-                          {getInitials(item.createdBy)}
+              {loading ? (
+                <tr>
+                  <td colSpan="8" style={{ padding: '60px 0' }}>
+                    <div className="tx-loading" style={{ padding: 0 }}>
+                      <Loader2 className="spinner" size={40} />
+                      <p>Loading reports...</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="8" style={{ padding: '60px 0' }}>
+                    <div className="tx-error" style={{ padding: 0 }}>
+                      <AlertCircle size={40} />
+                      <p>{error}</p>
+                      <button onClick={fetchReports}>Retry</button>
+                    </div>
+                  </td>
+                </tr>
+              ) : pageRows.length === 0 ? (
+                <tr>
+                  <td colSpan="8" style={{ padding: '60px 0' }}>
+                    <div className="tx-empty" style={{ padding: 0 }}>No transactions found.</div>
+                  </td>
+                </tr>
+              ) : (
+                pageRows.map((item, idx) => {
+                  const creatorName = item.user?.user_name || 'Admin';
+                  const avatarColor = getAvatarColor(creatorName);
+                  const rawDt = item.created_at;
+                  let dateLine = '-';
+                  let timeLine = '-';
+                  if (rawDt) {
+                    const dMatch = String(rawDt).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                    if (dMatch) dateLine = `${dMatch[3]}-${dMatch[2]}-${dMatch[1]}`;
+                    const tMatch = String(rawDt).match(/[T ](\d{2}):(\d{2}):(\d{2})/);
+                    if (tMatch) timeLine = `${tMatch[1]}:${tMatch[2]}:${tMatch[3]}`;
+                  }
+                  
+                  return (
+                    <tr key={item.id}>
+                      <td className="col-no td-muted">{startIdx + idx + 1}</td>
+                      <td className="col-code">
+                        <span className="order-code-txt">{item.invoice_number}</span>
+                      </td>
+                      <td className="col-customer">
+                        <span className="product-name-txt">{toTitleCase(item.customer_name) || '-'}</span>
+                      </td>
+                      <td className="col-total">
+                        <span className="price-txt">{formatRupiah(item.total)}</span>
+                      </td>
+                      <td className="col-method">
+                        <span className="badge-method" style={METHOD_STYLE[item.payment_method] || METHOD_STYLE.cash}>
+                          {item.payment_method.toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="col-created">
+                        <div className="created-by-cell">
+                          <div
+                            className="creator-avatar"
+                            style={{ background: avatarColor.bg, color: avatarColor.color }}
+                          >
+                            {getInitials(creatorName)}
+                          </div>
+                          <span className="creator-name">{creatorName}</span>
                         </div>
-                        <span className="creator-name">{item.createdBy}</span>
-                      </div>
-                    </td>
-                    <td className="col-date">
-                      <span className="date-line">{item.date}</span>
-                      <span className="time-line">{item.time}</span>
-                    </td>
-                    <td className="col-action">
-                      <button className="btn-view" onClick={() => setViewOrder(item)} title="View Detail">
-                        <Eye size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                      <td className="col-date">
+                        <div className="date-cell">
+                          <span className="login-date">{dateLine}</span>
+                          <span className="login-time">{timeLine}</span>
+                        </div>
+                      </td>
+                      <td className="col-action">
+                        <button className="btn-view" onClick={() => setViewOrder(item)} title="View Detail">
+                          <Eye size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
 
