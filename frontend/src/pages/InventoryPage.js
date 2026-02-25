@@ -120,7 +120,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
                       <Upload size={22} color="#007bff" />
                     </div>
                     <span className="upload-main-text">Click to upload image</span>
-                    <span className="upload-sub-text">PNG, JPG, WEBP up to 5MB</span>
+                    <span className="upload-sub-text">PNG, JPG, WEBP max 10MB</span>
                   </div>
                 )}
               </div>
@@ -307,7 +307,7 @@ const InventoryPage = () => {
 
   const getStockStatus = (stock) => {
     if (stock === 0) return { color: '#dc2626', label: 'OUT OF STOCK', tag: 'tag-out' };
-    if (stock < 10)  return { color: '#f97316', label: 'LOW STOCK',    tag: 'tag-low' };
+    if (stock <= 10)  return { color: '#f97316', label: 'LOW STOCK',    tag: 'tag-low' };
     return { color: '#22c55e', label: '', tag: '' };
   };
 

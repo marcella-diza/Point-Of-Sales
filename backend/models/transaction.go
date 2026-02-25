@@ -16,4 +16,5 @@ type Transaction struct {
 	CreatedAt     time.Time  `json:"created_at"`
 
 	TransactionDetails []TransactionDetail `json:"transaction_details" gorm:"foreignKey:TransactionID"`
+	User               User                `json:"user" gorm:"foreignKey:UserID"`
 }

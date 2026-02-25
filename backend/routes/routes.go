@@ -19,6 +19,14 @@ func SetupRoutes(r *gin.Engine) {
 	protected.Use(middleware.AuthMiddleware())
 
 	// =========================
+	// DASHBOARD (admin only)
+	// =========================
+	protected.GET("/dashboard",
+		middleware.RoleMiddleware("admin", "cashier"),
+		controllers.GetDashboard,
+	)
+
+	// =========================
 	// TRANSACTION (cashier + admin)
 	// =========================
 	protected.POST("/transactions",
@@ -38,6 +46,11 @@ func SetupRoutes(r *gin.Engine) {
 		middleware.RoleMiddleware("admin"),
 		controllers.GetReportByID,
 	)
+
+	protected.GET("/reports/summary",
+	middleware.RoleMiddleware("admin"),
+	controllers.GetReportSummary,
+)
 
 	// =========================
 	// PRODUCT (admin only)

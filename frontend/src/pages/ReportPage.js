@@ -7,7 +7,10 @@ import {
   Eye, X, Loader2, AlertCircle
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { getReports } from '../services/api';
+import { getReports, getReportSummary } from '../services/api';
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import './ReportPage.css';
 
 const ROWS_PER_PAGE = 5;
@@ -88,14 +91,14 @@ const DetailModal = ({ order, onClose }) => {
             <span className="meta-value">{toTitleCase(order.customer_name) || 'Generic'}</span>
           </div>
           <div className="detail-meta-item">
-            <span className="meta-label">Payment</span>
+            <span className="meta-label">Payment Method</span>
             <span className="badge-method" style={METHOD_STYLE[order.payment_method] || METHOD_STYLE.cash}>
               {order.payment_method.toUpperCase()}
             </span>
           </div>
           <div className="detail-meta-item">
             <span className="meta-label">Created By</span>
-            <span className="meta-value">{order.user?.user_name || 'Admin'}</span>
+            <span className="meta-value">{order.user?.user_name || 'System'}</span>
           </div>
           <div className="detail-meta-item">
             <span className="meta-label">Date &amp; Time</span>
@@ -156,15 +159,45 @@ const ReportPage = () => {
   const [currentPage,  setCurrentPage]  = useState(1);
   const [viewOrder,    setViewOrder]    = useState(null);
 
+  // Filter state
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear,  setSelectedYear]  = useState(new Date().getFullYear());
+  const [summaryData,   setSummaryData]   = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+
   useEffect(() => {
     fetchReports();
   }, []);
+
+  useEffect(() => {
+    fetchSummary(selectedMonth, selectedYear);
+  }, [selectedMonth, selectedYear]);
+
+  const fetchSummary = async (m, y) => {
+    try {
+      setSummaryLoading(true);
+      const data = await getReportSummary(m, y);
+      setSummaryData(data);
+    } catch (err) {
+      console.error('Failed to fetch summary:', err);
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const fetchReports = async () => {
     try {
       setLoading(true);
       const data = await getReports();
       setReports(data || []);
+      
+      // Auto-set selectors to latest data if exists
+      if (data && data.length > 0) {
+        const latest = new Date(data[0].created_at);
+        setSelectedMonth(latest.getMonth() + 1);
+        setSelectedYear(latest.getFullYear());
+      }
+      
       setError(null);
     } catch (err) {
       setError('Failed to load reports');
@@ -174,52 +207,52 @@ const ReportPage = () => {
     }
   };
 
-  const filtered = reports.filter(item =>
+  // 1. Date Filtered (Affected only by Month & Year) - Used for Cards
+  const dateFiltered = reports.filter(item => {
+    if (!item.created_at) return false;
+    const d = new Date(item.created_at);
+    return (d.getMonth() + 1) === Number(selectedMonth) && d.getFullYear() === Number(selectedYear);
+  });
+
+  // 2. Search Filtered (Affected by Date + Search) - Used for Table
+  const searchFiltered = dateFiltered.filter(item =>
     (item.customer_name && item.customer_name.toLowerCase().includes(search.toLowerCase())) ||
     item.invoice_number.toLowerCase().includes(search.toLowerCase())
   );
 
   // Stats calculation
-  const totalRevenue    = filtered.reduce((acc, r) => acc + r.total, 0);
-  const totalItems      = filtered.reduce((acc, r) => acc + r.transaction_details.reduce((sum, d) => sum + d.qty, 0), 0);
-  
-  const paymentCounts = filtered.reduce((acc, r) => {
-    acc[r.payment_method] = (acc[r.payment_method] || 0) + 1;
-    return acc;
-  }, {});
-
-  const topMethod = Object.entries(paymentCounts).sort((a,b) => b[1] - a[1])[0] || ['None', 0];
+  const totalRevAgg = summaryData?.total_revenue || 0;
+  const productsAgg = summaryData?.products_sold || 0;
+  const topPayAgg   = summaryData?.top_payment_method?.method || 'None';
+  const topPayCount = summaryData?.top_payment_method?.count || 0;
 
   const reportStatsDisplay = [
     {
       label: 'Total Revenue',
-      value: formatRupiah(totalRevenue),
-      trend: null,
-      avg: `${formatRupiah(totalRevenue / (filtered.length || 1))} Average`,
+      value: formatRupiah(totalRevAgg),
+      avg: `${formatRupiah(totalRevAgg / (dateFiltered.length || 1))} Average`,
       icon: <CreditCard size={22} color="#007bff" />,
       bg: '#eef6ff',
     },
     {
       label: 'Products Sold',
-      value: `${totalItems} Products`,
-      trend: null,
-      avg: `${(totalItems / (filtered.length || 1)).toFixed(1)} Average Per Order`,
+      value: `${productsAgg} Items`,
+      avg: `${(productsAgg / (dateFiltered.length || 1)).toFixed(1)} Avg Per Order`,
       icon: <ShoppingBag size={22} color="#10b981" />,
       bg: '#ecfdf5',
     },
     {
       label: 'Top Payment Method',
-      value: topMethod[0].toUpperCase(),
-      trend: null,
-      avg: `${topMethod[1]} Transactions`,
+      value: topPayAgg.toUpperCase(),
+      avg: `${topPayCount} Transactions`,
       icon: <Wallet size={22} color="#f59e0b" />,
       bg: '#fffbeb',
     },
   ];
 
-  const totalPages = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const totalPages = Math.ceil(searchFiltered.length / ROWS_PER_PAGE);
   const startIdx   = (currentPage - 1) * ROWS_PER_PAGE;
-  const pageRows   = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
+  const pageRows   = searchFiltered.slice(startIdx, startIdx + ROWS_PER_PAGE);
 
   const goTo = (page) => {
     if (page < 1 || page > totalPages) return;
@@ -227,6 +260,87 @@ const ReportPage = () => {
   };
 
   const handleSearch = (val) => { setSearch(val); setCurrentPage(1); };
+  
+  const handleExportExcel = () => {
+    if (searchFiltered.length === 0) return;
+    
+    const data = searchFiltered.map((item, idx) => ({
+      No: idx + 1,
+      OrderCode: item.invoice_number,
+      Customer: item.customer_name || '-',
+      Total: item.total,
+      Payment: item.payment_method.toUpperCase(),
+      CreatedBy: item.user?.user_name || 'System',
+      DateTime: item.created_at.replace('T', ' ').replace(/\..+/, '')
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sales Report");
+    XLSX.writeFile(wb, `Sales_Report_${monthNames[selectedMonth-1]}_${selectedYear}.xlsx`);
+  };
+
+  const handleExportPDF = () => {
+    if (searchFiltered.length === 0) return;
+
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.text('Sales Report', 14, 22);
+    doc.setFontSize(11);
+    doc.setTextColor(100);
+    doc.text(`${monthNames[selectedMonth-1]} ${selectedYear}`, 14, 30);
+    
+    // Stats Summary
+    doc.text(`Total Revenue: ${formatRupiah(totalRevAgg)}`, 14, 40);
+    doc.text(`Products Sold: ${productsAgg} Items`, 14, 46);
+    doc.text(`Transactions: ${dateFiltered.length}`, 14, 52);
+
+    const tableData = searchFiltered.map((item, idx) => [
+      idx + 1,
+      item.invoice_number,
+      item.customer_name || '-',
+      formatRupiah(item.total),
+      item.payment_method.toUpperCase(),
+      item.user?.user_name || 'System',
+      item.created_at.split('T')[0]
+    ]);
+
+    autoTable(doc, {
+      startY: 60,
+      head: [['No', 'Order Code', 'Customer', 'Total', 'Payment', 'Created By', 'Date']],
+      body: tableData,
+      theme: 'striped',
+      headStyles: { fillColor: [99, 102, 241] }
+    });
+
+    doc.save(`Sales_Report_${monthNames[selectedMonth-1]}_${selectedYear}.pdf`);
+  };
+
+  const availableYears = [...new Set(reports.map(r => new Date(r.created_at).getFullYear()))].sort((a,b) => b-a);
+  
+  const availableMonthNumbers = [...new Set(
+    reports
+      .filter(r => new Date(r.created_at).getFullYear() === Number(selectedYear))
+      .map(r => new Date(r.created_at).getMonth() + 1)
+  )].sort((a, b) => a - b);
+
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  const handleYearChange = (year) => {
+    setSelectedYear(year);
+    setCurrentPage(1);
+    
+    // Check if current month exists in new year
+    const monthsInNewYear = [...new Set(
+      reports
+        .filter(r => new Date(r.created_at).getFullYear() === Number(year))
+        .map(r => new Date(r.created_at).getMonth() + 1)
+    )];
+    
+    if (!monthsInNewYear.includes(Number(selectedMonth))) {
+      setSelectedMonth(monthsInNewYear.sort((a,b) => b-a)[0] || 1);
+    }
+  };
 
   return (
     <MainLayout>
@@ -272,24 +386,46 @@ const ReportPage = () => {
           </div>
 
           <div className="select-box-native">
-            <select defaultValue="September">
-              {['January','February','March','April','May','June',
-                'July','August','September','October','November','December']
-                .map(m => <option key={m}>{m}</option>)}
+            <select 
+              value={selectedMonth} 
+              onChange={e => { setSelectedMonth(e.target.value); setCurrentPage(1); }}
+            >
+              {availableMonthNumbers.map(m => (
+                <option key={m} value={m}>{monthNames[m - 1]}</option>
+              ))}
             </select>
             <ChevronDown size={15} className="select-chevron" />
           </div>
 
           <div className="select-box-native">
-            <select defaultValue="2024">
-              {['2022','2023','2024','2025'].map(y => <option key={y}>{y}</option>)}
+            <select 
+              value={selectedYear} 
+              onChange={e => handleYearChange(e.target.value)}
+            >
+              {availableYears.length > 0 ? (
+                availableYears.map(y => <option key={y} value={y}>{y}</option>)
+              ) : (
+                <option value={new Date().getFullYear()}>{new Date().getFullYear()}</option>
+              )}
             </select>
             <ChevronDown size={15} className="select-chevron" />
           </div>
 
           <div className="export-btns">
-            <button className="btn-export excel"><FileSpreadsheet size={16} /> Export Excel</button>
-            <button className="btn-export pdf"><FileText size={16} /> Export PDF</button>
+            <button 
+              className="btn-export excel" 
+              onClick={handleExportExcel}
+              disabled={searchFiltered.length === 0}
+            >
+              <FileSpreadsheet size={16} /> Export Excel
+            </button>
+            <button 
+              className="btn-export pdf" 
+              onClick={handleExportPDF}
+              disabled={searchFiltered.length === 0}
+            >
+              <FileText size={16} /> Export PDF
+            </button>
           </div>
         </div>
 
@@ -302,7 +438,7 @@ const ReportPage = () => {
                 <th className="col-code">Order Code</th>
                 <th className="col-customer">Customer Name</th>
                 <th className="col-total">Total Price</th>
-                <th className="col-method">Payment</th>
+                <th className="col-method">Payment Method</th>
                 <th className="col-created">Created By</th>
                 <th className="col-date">Date &amp; Time</th>
                 <th className="col-action">Action</th>
@@ -373,7 +509,9 @@ const ReportPage = () => {
                           >
                             {getInitials(creatorName)}
                           </div>
-                          <span className="creator-name">{creatorName}</span>
+                          <div className="creator-info">
+                            <span className="creator-name">{item.user?.user_name || 'System'}</span>
+                          </div>
                         </div>
                       </td>
                       <td className="col-date">
@@ -396,21 +534,33 @@ const ReportPage = () => {
 
           <div className="pagination">
             <div className="pagination-info">
-              Showing {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, filtered.length)} of {filtered.length} transactions
+              Showing {searchFiltered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, searchFiltered.length)} of {searchFiltered.length} transactions
             </div>
             <div className="pagination-btns">
               <button className="page-btn" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 1}>
                 <ChevronLeft size={15} />
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button
-                  key={p}
-                  className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
-                  onClick={() => goTo(p)}
-                >
-                  {p}
-                </button>
-              ))}
+              {(() => {
+                let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+                let end = Math.min(totalPages, start + 2);
+                if (totalPages <= 3) {
+                  start = 1;
+                  end = totalPages;
+                }
+
+                const pages = [];
+                for (let i = start; i <= end; i++) pages.push(i);
+
+                return pages.map(p => (
+                  <button
+                    key={p}
+                    className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
+                    onClick={() => goTo(p)}
+                  >
+                    {p}
+                  </button>
+                ));
+              })()}
               <button className="page-btn" onClick={() => goTo(currentPage + 1)} disabled={currentPage === totalPages}>
                 <ChevronRight size={15} />
               </button>

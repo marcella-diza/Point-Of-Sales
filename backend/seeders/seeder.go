@@ -12,9 +12,13 @@ func RunSeeder(target string) {
 	case "products":
 		ProductSeeder()
 
+	case "transactions":
+		TransactionSeeder()
+
 	case "all":
 		UserSeeder()
 		ProductSeeder()
+		TransactionSeeder()
 
 	default:
 		fmt.Println("Seeder not found")

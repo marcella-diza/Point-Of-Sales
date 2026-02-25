@@ -165,6 +165,20 @@ export const getReports = async () => {
   return response.json();
 };
 
+export const getReportSummary = async (month, year) => {
+  const params = new URLSearchParams();
+  if (month) params.append('month', month);
+  if (year) params.append('year', year);
+
+  const response = await fetch(`${BASE_URL}/reports/summary?${params.toString()}`, {
+    headers: {
+      'Authorization': `Bearer ${getToken()}`,
+    },
+  });
+  if (!response.ok) throw new Error('Failed to fetch report summary');
+  return response.json();
+};
+
 export const getReportByID = async (id) => {
   const response = await fetch(`${BASE_URL}/reports/${id}`, {
     headers: {
@@ -172,5 +186,19 @@ export const getReportByID = async (id) => {
     },
   });
   if (!response.ok) throw new Error('Failed to fetch report detail');
+  return response.json();
+};
+
+export const getDashboardData = async (month, year) => {
+  const params = new URLSearchParams();
+  if (month) params.append('month', month);
+  if (year) params.append('year', year);
+
+  const response = await fetch(`${BASE_URL}/dashboard?${params.toString()}`, {
+    headers: {
+      'Authorization': `Bearer ${getToken()}`,
+    },
+  });
+  if (!response.ok) throw new Error('Failed to fetch dashboard data');
   return response.json();
 };
