@@ -7,14 +7,20 @@ import (
 	"github.com/joho/godotenv"
 
 	"backend/config"
+	"backend/database"
 	"backend/routes"
 	"backend/seeders"
 )
 
 func main() {
-
 	godotenv.Load()
 	config.ConnectDB()
+
+	// 🔥 Cek apakah mau jalankan migration
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		database.RunMigration()
+		return
+	}
 
 	// 🔥 Cek apakah mau jalankan seeder
 	if len(os.Args) > 1 && os.Args[1] == "seed" {
