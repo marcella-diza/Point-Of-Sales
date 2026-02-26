@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"backend/config"
 	"backend/models"
+
+	"github.com/gin-gonic/gin"
 )
 
 func CreateTransaction(c *gin.Context) {

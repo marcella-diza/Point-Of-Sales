@@ -211,7 +211,7 @@ const ReportPage = () => {
   const dateFiltered = reports.filter(item => {
     if (!item.created_at) return false;
     const d = new Date(item.created_at);
-    return (d.getMonth() + 1) === Number(selectedMonth) && d.getFullYear() === Number(selectedYear);
+    return (d.getUTCMonth() + 1) === Number(selectedMonth) && d.getUTCFullYear() === Number(selectedYear);
   });
 
   // 2. Search Filtered (Affected by Date + Search) - Used for Table

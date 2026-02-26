@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Mail, ArrowLeft, Coins } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Mail, ArrowLeft, Rocket } from 'lucide-react';
 import { motion } from 'framer-motion';
 import './ForgotPasswordPage.css';
 
 const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSendEmail = (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (email) {
+      // In a real app, API call here to send the OTP
+      navigate('/verify-otp', { state: { email } });
+    }
   };
 
   return (
@@ -21,7 +24,7 @@ const ForgotPasswordPage = () => {
         className="forgot-header"
       >
         <div className="forgot-logo">
-          <Coins size={32} />
+          <Rocket size={32} />
         </div>
       </motion.div>
 
@@ -31,46 +34,31 @@ const ForgotPasswordPage = () => {
         transition={{ delay: 0.1 }}
         className="forgot-card"
       >
-        {!submitted ? (
-          <>
-            <h2>Forgot Password?</h2>
-            <p className="subtitle">Enter your email and we'll send you instructions to reset your password.</p>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <h2>Forgot Password?</h2>
+          <p className="subtitle">Enter your email and we'll send you a 6-digit OTP to reset your password.</p>
 
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Email Address</label>
-                <div className="input-wrapper">
-                  <input 
-                    type="email" 
-                    placeholder="name@company.com" 
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
+          <form onSubmit={handleSendEmail}>
+            <div className="form-group">
+              <label>Email Address</label>
+              <div className="input-wrapper">
+                <Mail size={18} className="input-icon" style={{ position: 'absolute', left: '14px', color: '#6c757d' }}/>
+                <input 
+                  type="email" 
+                  placeholder="name@company.com" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  style={{ paddingLeft: '40px' }}
+                />
               </div>
-
-              <button type="submit" className="btn-reset">
-                Send Instructions <Mail size={18} />
-              </button>
-            </form>
-          </>
-        ) : (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ 
-              width: 56, height: 56, background: '#e9f7ef', color: '#28a745', 
-              borderRadius: '50%', display: 'flex', alignItems: 'center', 
-              justifyContent: 'center', margin: '0 auto 20px' 
-            }}>
-              <Mail size={24} />
             </div>
-            <h2>Check your email</h2>
-            <p className="subtitle">We have sent password recovery instructions to your email address.</p>
-            <button className="btn-reset" onClick={() => setSubmitted(false)}>
-              Resend Email
+
+            <button type="submit" className="btn-reset" disabled={!email}>
+              Send OTP
             </button>
-          </div>
-        )}
+          </form>
+        </motion.div>
 
         <div className="forgot-footer">
           <Link to="/login" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutGrid, FileText, BarChart2, Box, Users, Coins, LogOut, User } from 'lucide-react';
+import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, User } from 'lucide-react';
 import { getUser, removeToken } from '../services/api';
 import './MainLayout.css';
 
@@ -22,11 +22,11 @@ const Sidebar = () => {
     <aside className="sidebar">
       <div className="sidebar-brand">
         <div className="brand-logo">
-          <Coins size={18} />
+          <Rocket size={18} />
         </div>
         <div className="brand-text">
-          <h3>Cashier Excel</h3>
-          <p>v3.0 Enterprise</p>
+          <h3>POS Antigravity</h3>
+          <p>v1.0 Enterprise</p>
         </div>
       </div>
 

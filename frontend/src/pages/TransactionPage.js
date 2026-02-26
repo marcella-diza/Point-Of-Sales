@@ -212,6 +212,111 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
   );
 };
 
+/* ── Receipt Modal ── */
+const ReceiptModal = ({ isOpen, onClose, data }) => {
+  if (!isOpen || !data) return null;
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="modal-overlay receipt-overlay">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="receipt-modal-container"
+      >
+        <div className="receipt-paper" id="printable-receipt">
+          <div className="receipt-header">
+            <h3>POS ANTIGRAVITY</h3>
+            <p>E-Mart Tower, Lantai 10</p>
+            <p>Jakarta, Indonesia</p>
+            <div className="receipt-divider-thick" />
+          </div>
+
+          <div className="receipt-info">
+            <div className="info-row">
+              <span>Date:</span>
+              <span>{data.date}</span>
+            </div>
+            <div className="info-row">
+              <span>Customer:</span>
+              <span>{data.customerName}</span>
+            </div>
+            <div className="info-row">
+              <span>Payment:</span>
+              <span>{data.method}</span>
+            </div>
+          </div>
+
+          <div className="receipt-divider" />
+
+          <div className="receipt-items">
+            {data.items.map((item, idx) => (
+              <div key={idx} className="receipt-item">
+                <div className="item-name-qty">
+                  <span className="receipt-item-name">{item.name}</span>
+                  <span>x{item.qty}</span>
+                </div>
+                <div className="item-price-row">
+                  <span>{formatRupiah(item.price)}</span>
+                  <span>{formatRupiah(item.price * item.qty)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="receipt-divider" />
+
+          <div className="receipt-totals">
+            <div className="total-row">
+              <span>Subtotal</span>
+              <span>{formatRupiah(data.subtotal)}</span>
+            </div>
+            <div className="total-row">
+              <span>Tax (10%)</span>
+              <span>{formatRupiah(data.tax)}</span>
+            </div>
+            <div className="total-row grand-total">
+              <span>TOTAL</span>
+              <span>{formatRupiah(data.total)}</span>
+            </div>
+          </div>
+
+          <div className="receipt-divider" />
+
+          <div className="receipt-payments">
+            <div className="info-row">
+              <span>Paid</span>
+              <span>{formatRupiah(data.paid)}</span>
+            </div>
+            <div className="info-row">
+              <span>Change</span>
+              <span>{formatRupiah(data.change)}</span>
+            </div>
+          </div>
+
+          <div className="receipt-footer">
+            <div className="receipt-divider-thick" />
+            <p>Thank You For Your Purchase!</p>
+            <p>Please come again</p>
+          </div>
+        </div>
+
+        <div className="receipt-actions">
+          <button className="btn-print-receipt" onClick={handlePrint}>
+            Print Receipt
+          </button>
+          <button className="btn-close-receipt" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
 /* ── Success Toast ── */
 const SuccessToast = ({ show }) => (
   <AnimatePresence>
@@ -240,6 +345,8 @@ const TransactionPage = () => {
   const [showToast,        setShowToast]        = useState(false);
   const [isProcessing,     setIsProcessing]     = useState(false);
   const [currentPage,      setCurrentPage]      = useState(1);
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [lastTransaction,  setLastTransaction]  = useState(null);
   const productsPerPage = 8;
 
   useEffect(() => {
@@ -328,9 +435,23 @@ const TransactionPage = () => {
         }))
       };
       await createTransaction(payload);
+      
+      const now = new Date();
+      const dateStr = `${now.getDate()}-${now.getMonth() + 1}-${now.getFullYear()} ${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+      
+      setLastTransaction({
+        ...payData,
+        items: [...cart],
+        subtotal,
+        tax,
+        total,
+        date: dateStr
+      });
+
       setPayModalOpen(false);
       setCart([]);
       setShowToast(true);
+      setReceiptModalOpen(true);
       setTimeout(() => setShowToast(false), 3000);
       fetchProducts();
     } catch (err) {
@@ -554,6 +675,12 @@ const TransactionPage = () => {
       />
 
       <SuccessToast show={showToast} />
+
+      <ReceiptModal
+        isOpen={receiptModalOpen}
+        onClose={() => setReceiptModalOpen(false)}
+        data={lastTransaction}
+      />
     </MainLayout>
   );
 };

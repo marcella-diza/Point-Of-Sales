@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Shield, User, Loader2 } from 'lucide-react';
+import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Shield, User, Loader2, Mail } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getUsers, createUser, updateUser, deleteUser } from '../services/api';
+import Swal from 'sweetalert2';
 import './UserManagementPage.css';
 
 const rowsPerPage = 5;
@@ -53,38 +54,47 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
             {/* Username */}
             <div className="input-group">
               <label>Username</label>
-              <input
-                type="text"
-                value={formData.username}
-                onChange={e => setFormData({ ...formData, username: e.target.value })}
-                placeholder="e.g. alex_wright"
-                disabled={!!user}
-                className={user ? 'disabled-input' : ''}
-              />
+              <div className="input-with-icon">
+                <User size={18} className="input-icon" />
+                <input
+                  type="text"
+                  value={formData.username}
+                  onChange={e => setFormData({ ...formData, username: e.target.value })}
+                  placeholder="username"
+                  disabled={!!user}
+                  className={user ? 'disabled-input' : ''}
+                />
+              </div>
             </div>
 
             {/* Email */}
             <div className="input-group">
               <label>Email Address</label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={e => setFormData({ ...formData, email: e.target.value })}
-                placeholder="e.g. user@cashierexcel.com"
-                disabled={!!user}
-                className={user ? 'disabled-input' : ''}
-              />
+              <div className="input-with-icon">
+                <Mail size={18} className="input-icon" />
+                <input
+                  type="email"
+                  value={formData.email}
+                  onChange={e => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="email@gmail.com"
+                  disabled={!!user}
+                  className={user ? 'disabled-input' : ''}
+                />
+              </div>
             </div>
 
             {/* Role */}
             <div className="input-group">
               <label>Role</label>
-              <select
-                value={formData.role}
-                onChange={e => setFormData({ ...formData, role: e.target.value })}
-              >
-                {roles.map(r => <option key={r} value={r}>{r}</option>)}
-              </select>
+              <div className="input-with-icon">
+                <Shield size={18} className="input-icon" />
+                <select
+                  value={formData.role}
+                  onChange={e => setFormData({ ...formData, role: e.target.value })}
+                >
+                  {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </div>
             </div>
 
           </form>
@@ -169,7 +179,7 @@ const UserManagementPage = () => {
     try {
       setActionLoading(true);
       const payload = {
-        user_name: toTitleCase(data.username),
+        user_name: data.username,
         email: data.email,
         role: data.role.toLowerCase(), // Backend expects lowercase
         // If password is removed from UI, we provide a default one for backend validation
@@ -182,23 +192,62 @@ const UserManagementPage = () => {
         await createUser(payload);
       }
       
+      
       await fetchUsers();
       setIsModalOpen(false);
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Success!',
+        text: `User has been ${editingUser ? 'updated' : 'created'} successfully.`,
+        showConfirmButton: false,
+        timer: 1500,
+        background: '#fff',
+        iconColor: '#22c55e',
+      });
     } catch (err) {
-      alert(err.message || 'Failed to save user');
+      Swal.fire({
+        icon: 'error',
+        title: 'Oops...',
+        text: err.message || 'Failed to save user',
+        confirmButtonColor: '#007bff'
+      });
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this user?')) {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: "This user will be permanently removed!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6c757d',
+      confirmButtonText: 'Yes, delete user!'
+    });
+
+    if (result.isConfirmed) {
       try {
         setActionLoading(true);
         await deleteUser(id);
         await fetchUsers();
+        
+        Swal.fire({
+          icon: 'success',
+          title: 'Deleted!',
+          text: 'User has been removed successfully.',
+          showConfirmButton: false,
+          timer: 1500
+        });
       } catch (err) {
-        alert(err.message || 'Failed to delete user');
+        Swal.fire({
+          icon: 'error',
+          title: 'Error!',
+          text: err.message || 'Failed to delete user',
+          confirmButtonColor: '#007bff'
+        });
       } finally {
         setActionLoading(false);
       }

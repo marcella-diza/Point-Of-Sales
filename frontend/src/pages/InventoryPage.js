@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Loader2, AlertCircle } from 'lucide-react';
+import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Loader2, AlertCircle, Package, Tag, Hash, BadgeDollarSign } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getProducts, createProduct, updateProduct, deleteProduct, IMAGE_BASE_URL } from '../services/api';
+import Swal from 'sweetalert2';
 import './InventoryPage.css';
 
 const ROWS_PER_PAGE = 5;
@@ -135,57 +136,69 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
 
             <div className="input-group">
               <label>Product Name</label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g. Nasi Goreng"
-              />
+              <div className="input-with-icon">
+                <Package size={18} className="input-icon" />
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={e => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="product name"
+                />
+              </div>
             </div>
 
             <div className="input-group">
               <label>Category</label>
-              <select
-                value={formData.category}
-                onChange={e => setFormData({ ...formData, category: e.target.value })}
-              >
-                {categories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
+              <div className="input-with-icon">
+                <Tag size={18} className="input-icon" />
+                <select
+                  value={formData.category}
+                  onChange={e => setFormData({ ...formData, category: e.target.value })}
+                >
+                  {categories.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div className="input-group">
                 <label>Stock</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={formData.stock}
-                  onChange={e => {
-                    const val = e.target.value.replace(/\D/g, '');
-                    setFormData({ ...formData, stock: val ? parseInt(val) : 0 });
-                  }}
-                  className="no-spinner"
-                />
+                <div className="input-with-icon">
+                  <Hash size={18} className="input-icon" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={formData.stock}
+                    onChange={e => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      setFormData({ ...formData, stock: val ? parseInt(val) : 0 });
+                    }}
+                    className="no-spinner"
+                  />
+                </div>
               </div>
               <div className="input-group">
                 <label>Price (Rp)</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={displayPrice}
-                  onChange={e => {
-                    const raw = e.target.value.replace(/\./g, '');
-                    if (/^\d*$/.test(raw)) {
-                      const num = parseInt(raw) || 0;
-                      setFormData({ ...formData, price: num });
-                      setDisplayPrice(num === 0 ? '' : num.toLocaleString('id-ID'));
-                    }
-                  }}
-                  placeholder="0"
-                  className="no-spinner"
-                />
+                <div className="input-with-icon">
+                  <BadgeDollarSign size={18} className="input-icon" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={displayPrice}
+                    onChange={e => {
+                      const raw = e.target.value.replace(/\./g, '');
+                      if (/^\d*$/.test(raw)) {
+                        const num = parseInt(raw) || 0;
+                        setFormData({ ...formData, price: num });
+                        setDisplayPrice(num === 0 ? '' : num.toLocaleString('id-ID'));
+                      }
+                    }}
+                    placeholder="0"
+                    className="no-spinner"
+                  />
+                </div>
               </div>
             </div>
           </form>
@@ -282,23 +295,62 @@ const InventoryPage = () => {
         await createProduct(formData);
       }
       
+      
       await fetchInventory();
       setIsModalOpen(false);
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Success!',
+        text: `Product has been ${editingProduct ? 'updated' : 'created'} successfully.`,
+        showConfirmButton: false,
+        timer: 1500,
+        background: '#fff',
+        iconColor: '#22c55e',
+      });
     } catch (err) {
-      alert(err.message || 'Failed to save product');
+      Swal.fire({
+        icon: 'error',
+        title: 'Oops...',
+        text: err.message || 'Failed to save product',
+        confirmButtonColor: '#007bff'
+      });
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this product?')) {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6c757d',
+      confirmButtonText: 'Yes, delete it!'
+    });
+
+    if (result.isConfirmed) {
       try {
         setActionLoading(true);
         await deleteProduct(id);
         await fetchInventory();
+        
+        Swal.fire({
+          icon: 'success',
+          title: 'Deleted!',
+          text: 'Product has been deleted.',
+          showConfirmButton: false,
+          timer: 1500
+        });
       } catch (err) {
-        alert(err.message || 'Failed to delete product');
+        Swal.fire({
+          icon: 'error',
+          title: 'Error!',
+          text: err.message || 'Failed to delete product',
+          confirmButtonColor: '#007bff'
+        });
       } finally {
         setActionLoading(false);
       }

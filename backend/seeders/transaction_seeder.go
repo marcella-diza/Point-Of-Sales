@@ -12,7 +12,7 @@ import (
 
 func TransactionSeeder() {
 
-	fmt.Println("Seeding 500 Ordered Transactions...")
+	fmt.Println("Seeding 1500 Ordered Transactions...")
 
 	var products []models.Product
 	config.DB.Find(&products)
@@ -24,12 +24,13 @@ func TransactionSeeder() {
 
 	rand.Seed(time.Now().UnixNano())
 
-	startDate := time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)
-	endDate := time.Date(2026, 2, 24, 0, 0, 0, 0, time.UTC)
+	// 🔥 Range baru
+	startDate := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
+	endDate := time.Date(2026, 2, 25, 0, 0, 0, 0, time.UTC)
 
-	// 🔥 Generate 500 random datetime
+	// 🔥 Generate 1500 random datetime
 	var dates []time.Time
-	for i := 0; i < 500; i++ {
+	for i := 0; i < 1500; i++ {
 		dates = append(dates, randomDateTime(startDate, endDate))
 	}
 
@@ -38,7 +39,7 @@ func TransactionSeeder() {
 		return dates[i].Before(dates[j])
 	})
 
-	for i := 1; i <= 500; i++ {
+	for i := 1; i <= 1500; i++ {
 
 		invoice := fmt.Sprintf("ORD-%d", i)
 
@@ -90,8 +91,8 @@ func TransactionSeeder() {
 			Return:        change,
 			PaymentMethod: paymentMethod,
 			CustomerName:  randomCustomer50(),
-			UserID:        randomCashierID(), // 3–5
-			CreatedAt:     dates[i-1],        // 🔥 sudah terurut
+			UserID:        randomCashierID(),
+			CreatedAt:     dates[i-1], // 🔥 tetap terurut
 		}
 
 		if err := db.Create(&transaction).Error; err != nil {
@@ -110,12 +111,17 @@ func TransactionSeeder() {
 		}
 
 		db.Commit()
-		fmt.Println("Seeded:", invoice)
+
+		if i%100 == 0 {
+			fmt.Println("Seeded", i, "transactions...")
+		}
 	}
+
+	fmt.Println("Seeding completed.")
 }
 
 func randomCashierID() int64 {
-	return int64(rand.Intn(3) + 3) // 3,4,5
+	return int64(rand.Intn(3) + 3) // 3–5
 }
 
 func randomPayment() string {

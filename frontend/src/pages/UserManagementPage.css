@@ -556,6 +556,27 @@
   border-color: #007bff;
 }
 
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-with-icon .input-icon {
+  position: absolute;
+  left: 14px;
+  color: #6c757d;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.input-with-icon input,
+.input-with-icon select {
+  width: 100%;
+  padding-left: 40px !important;
+  box-sizing: border-box;
+}
+
 .disabled-input {
   background-color: #f8fafc !important;
   cursor: not-allowed;

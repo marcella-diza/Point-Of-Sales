@@ -96,9 +96,16 @@ func GetReportSummary(c *gin.Context) {
 		Limit(1).
 		Scan(&topPayment)
 
+	// =========================
+	// TOTAL TRANSACTIONS
+	// =========================
+	var totalTransactions int64
+	db.Count(&totalTransactions)
+
 	c.JSON(http.StatusOK, gin.H{
-		"total_revenue": totalRevenue,
-		"products_sold": productsSold,
+		"total_revenue":      totalRevenue,
+		"total_transactions": totalTransactions,
+		"products_sold":      productsSold,
 		"top_payment_method": gin.H{
 			"method": topPayment.Method,
 			"count":  topPayment.Count,

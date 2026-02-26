@@ -17,7 +17,7 @@ import (
 
 func GetProducts(c *gin.Context) {
 	var products []models.Product
-	if err := config.DB.Find(&products).Error; err != nil {
+	if err := config.DB.Order("id DESC").Find(&products).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -79,6 +79,7 @@ func CreateProduct(c *gin.Context) {
 		Price:       price,
 		Category:    category,
 		Stock:       stock,
+		CreatedAt:   time.Now(),
 	}
 
 	if err := config.DB.Create(&product).Error; err != nil {

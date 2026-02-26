@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, HelpCircle, Coins, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Rocket, Loader2, User, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { login, setToken, setUser } from '../services/api';
 import './LoginPage.css';
@@ -40,9 +40,9 @@ const LoginPage = () => {
         className="login-header"
       >
         <div className="login-logo">
-          <Coins size={32} />
+          <Rocket size={32} />
         </div>
-        <h1>Cashier Excel <span>v3.0</span></h1>
+        <h1>POS <span>Antigravity</span></h1>
         <p>Professional POS & Inventory Management</p>
       </motion.div>
 
@@ -60,12 +60,14 @@ const LoginPage = () => {
           <div className="form-group">
             <label>Username</label>
             <div className="input-wrapper">
+              <User size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
               <input 
                 type="text" 
-                placeholder="e.g. admin" 
+                placeholder="username" 
                 value={formData.username}
                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                 required
+                style={{ paddingLeft: '40px' }}
               />
             </div>
           </div>
@@ -73,11 +75,13 @@ const LoginPage = () => {
           <div className="form-group">
             <label>Password</label>
             <div className="input-wrapper">
+              <Lock size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
               <input 
                 type={showPassword ? "text" : "password"} 
                 placeholder="••••••••" 
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                style={{ paddingLeft: '40px', paddingRight: '40px' }}
               />
               <button 
                 type="button" 
@@ -101,10 +105,6 @@ const LoginPage = () => {
             )}
           </button>
         </form>
-
-        {/* <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '14px', color: '#6c757d' }}>
-          Don't have an account? <Link to="/register" style={{ color: '#007bff', fontWeight: 600 }}>Sign Up</Link>
-        </div> */}
       </motion.div>
     </div>
   );
