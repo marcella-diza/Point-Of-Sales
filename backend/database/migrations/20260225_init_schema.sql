@@ -39,6 +39,10 @@ CREATE TABLE users (
     email VARCHAR(150) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     role user_role_enum NOT NULL,
+    reset_password_token VARCHAR(10) NULL,
+    reset_token_expires TIMESTAMP NULL,
+    token_login VARCHAR(255) NULL,
+    token_login_expires TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL
 );

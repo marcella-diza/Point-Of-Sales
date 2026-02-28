@@ -202,3 +202,42 @@ export const getDashboardData = async (month, year) => {
   if (!response.ok) throw new Error('Failed to fetch dashboard data');
   return response.json();
 };
+
+export const forgotPassword = async (email) => {
+  const response = await fetch(`${BASE_URL}/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.error || 'Failed to send OTP');
+  }
+  return response.json();
+};
+
+export const verifyOTP = async (email, otp) => {
+  const response = await fetch(`${BASE_URL}/verify-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.error || 'Invalid OTP');
+  }
+  return response.json();
+};
+
+export const resetPassword = async (email, otp, new_password) => {
+  const response = await fetch(`${BASE_URL}/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp, new_password }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.error || 'Failed to reset password');
+  }
+  return response.json();
+};
