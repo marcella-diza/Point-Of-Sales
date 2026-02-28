@@ -63,6 +63,8 @@
   border-radius: 10px;
   font-size: 14px;
   color: #1a1a1a;
+  font-family: inherit;
+  outline: none;
 }
 
 .search-wrapper input::placeholder {
@@ -113,6 +115,8 @@
   font-size: 14px;
   white-space: nowrap;
   flex-shrink: 0;
+  border: none;
+  cursor: pointer;
 }
 
 .btn-add:hover {
@@ -133,13 +137,17 @@
   overflow: hidden;
 }
 
+/* Scroll wrapper — same pattern as ReportPage */
+.inventory-table-scroll {
+  width: 100%;
+}
+
 .inventory-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
 
-/* Column widths — col-name dibatasi 280px agar tidak terlalu jauh dari category */
 .inventory-table .col-no       { width: 50px;  text-align: center; }
 .inventory-table .col-name     { width: 240px; }
 .inventory-table .col-category { width: 110px; text-align: center; }
@@ -158,6 +166,7 @@
   text-transform: uppercase;
   letter-spacing: 0.4px;
   border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
 }
 
 .inventory-table td {
@@ -180,6 +189,13 @@
   text-align: center;
 }
 
+.td-empty {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 14px;
+  padding: 60px 0;
+}
+
 .product-name-txt {
   font-weight: 600;
   color: #1a1a1a;
@@ -199,6 +215,7 @@
   object-fit: cover;
   background: #f1f5f9;
   border: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .table-product-img-placeholder {
@@ -207,6 +224,7 @@
   border-radius: 8px;
   background: #f1f5f9;
   border: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 /* Category badge */
@@ -262,6 +280,11 @@
   font-size: 14px;
 }
 
+/* Date cell */
+.date-cell  { display: flex; flex-direction: column; gap: 2px; }
+.login-date { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+.login-time { font-size: 11px; color: #8a92a6; }
+
 /* Action buttons */
 .action-btns {
   display: flex;
@@ -294,6 +317,34 @@
   border-color: #ef4444;
   color: #ef4444;
 }
+
+/* ── Loading / Error states ── */
+.table-loading-state,
+.table-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #94a3b8;
+  font-size: 14px;
+  padding: 60px 0;
+}
+
+.btn-retry {
+  padding: 8px 20px;
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* ── Pagination ── */
 .pagination {
@@ -329,17 +380,20 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
+  font-family: inherit;
 }
 
-.page-btn:hover {
+.page-btn:hover:not(:disabled) {
   border-color: #007bff;
   color: #007bff;
 }
 
+.page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
 .page-btn-active {
-  background: #007bff;
-  color: white;
-  border-color: #007bff;
+  background: #007bff !important;
+  color: white !important;
+  border-color: #007bff !important;
 }
 
 /* ── Modal ── */
@@ -352,6 +406,7 @@
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  padding: 16px;
 }
 
 .modal-content {
@@ -557,4 +612,84 @@
   width: 100%;
   padding-left: 40px !important;
   box-sizing: border-box;
+}
+
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.no-spinner { -moz-appearance: textfield; }
+
+
+/* ══════════════════════════════════════════════════
+   RESPONSIVE — TABLET  ≤ 1024px
+══════════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+
+  /*
+   * Controls — 2 baris:
+   *   Baris 1 ── [         Search field         ]
+   *   Baris 2 ── [  Category ▾  ]  [+ Add New Product]
+   */
+  .inventory-controls { flex-wrap: wrap; gap: 10px; }
+
+  /* Search — full width di baris 1 */
+  .search-wrapper { flex: 1 1 100%; }
+
+  /* Category — grow kiri */
+  .select-box-native { flex: 1; min-width: 0; }
+
+  /* Add button — stay right */
+  .btn-add { flex-shrink: 0; }
+
+  /* Table — horizontal scroll */
+  .inventory-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .inventory-table { min-width: 700px; }
+
+  /* Pagination — single row */
+  .pagination { flex-direction: row; justify-content: space-between; align-items: center; padding: 14px 16px; }
+  .pagination-info { font-size: 12px; }
+}
+
+
+/* ══════════════════════════════════════════════════
+   RESPONSIVE — MOBILE  ≤ 640px
+══════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+
+  .inventory-container { gap: 16px; }
+  .inventory-title h2  { font-size: 18px; }
+
+  /*
+   * Controls — 3 baris:
+   *   Baris 1 ── [           Search           ]
+   *   Baris 2 ── [       Category ▾           ]
+   *   Baris 3 ── [     + Add New Product      ]
+   */
+  .inventory-controls { flex-direction: column; align-items: stretch; gap: 10px; }
+
+  .select-box-native { min-width: 0; width: 100%; }
+
+  .btn-add { width: 100%; justify-content: center; padding: 11px 20px; }
+
+  /* Table — horizontal scroll */
+  .inventory-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .inventory-table { min-width: 620px; }
+  .inventory-table th { font-size: 10px; padding: 10px 12px; }
+  .inventory-table td { font-size: 12px; padding: 10px 12px; }
+  .product-name-txt { font-size: 12px; }
+  .price-txt        { font-size: 12px; }
+  .stock-units      { font-size: 12px; }
+
+  /* Smaller product image */
+  .table-product-img,
+  .table-product-img-placeholder { width: 32px; height: 32px; }
+
+  /* Pagination — stacked */
+  .pagination { flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px; }
+  .pagination-info { font-size: 11px; text-align: center; }
+  .pagination-btns { justify-content: center; }
+
+  /* Modal — bottom sheet */
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal-content { border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; }
+  .modal-body    { max-height: none; }
 }

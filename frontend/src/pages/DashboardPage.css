@@ -1,11 +1,11 @@
-/* ── Page wrapper — flex column with gap like other pages ── */
+/* ── Page wrapper ── */
 .dashboard-page {
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
-/* ── Page Header — identical to .tx-header / .report-header / .inventory-header ── */
+/* ── Page Header ── */
 .dashboard-header {
   display: flex;
   align-items: center;
@@ -29,14 +29,14 @@
   letter-spacing: 0.5px;
 }
 
-/* ── Stats Grid ── */
+/* ── Stats Grid — desktop: 4 columns ── */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
 }
 
-/* Stat card — matches .report-stat-card layout */
+/* Stat card */
 .stat-card {
   padding: 20px;
   position: relative;
@@ -55,7 +55,6 @@
   flex-shrink: 0;
 }
 
-/* Label — identical to .report-stat-info h4 */
 .stat-label {
   font-size: 11px;
   font-weight: 700;
@@ -66,7 +65,6 @@
   display: block;
 }
 
-/* Value — identical to .stat-value in ReportPage */
 .stat-value {
   font-size: 22px;
   font-weight: 700;
@@ -76,7 +74,6 @@
   display: block;
 }
 
-/* Bottom row: trend pill + info text */
 .stat-avg {
   display: flex;
   align-items: center;
@@ -84,7 +81,6 @@
   flex-wrap: wrap;
 }
 
-/* Trend pill — identical to .stat-trend in ReportPage */
 .stat-trend-pill {
   display: inline-flex;
   align-items: center;
@@ -106,7 +102,6 @@
   color: #8a92a6;
 }
 
-/* Needs action badge */
 .needs-action {
   position: absolute;
   right: 16px;
@@ -133,7 +128,6 @@
   flex-wrap: wrap;
 }
 
-/* Chart title — same as .report-chart-title */
 .chart-title h2 {
   font-size: 16px;
   font-weight: 700;
@@ -146,7 +140,6 @@
   color: #8a92a6;
 }
 
-/* Chart actions — same height/style as inventory controls */
 .chart-actions {
   display: flex;
   gap: 10px;
@@ -154,7 +147,6 @@
   flex-wrap: wrap;
 }
 
-/* select-box-native — identical to ReportPage / InventoryPage */
 .select-box-native {
   position: relative;
   display: flex;
@@ -192,7 +184,6 @@
   width: 100%;
 }
 
-/* Legend — same as .legend-item in other pages */
 .chart-legend {
   display: flex;
   align-items: center;
@@ -214,4 +205,78 @@
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════
+   RESPONSIVE — TABLET (≤ 1024px / iPad)
+   Cards: 2 columns
+═══════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .dashboard-header h2 {
+    font-size: 20px;
+  }
+
+  .chart-container {
+    height: 260px;
+  }
+
+  .select-box-native {
+    min-width: 130px;
+  }
+}
+
+/* ═══════════════════════════════════════
+   RESPONSIVE — MOBILE (≤ 640px)
+   Cards: 1 column
+═══════════════════════════════════════ */
+@media (max-width: 640px) {
+  .dashboard-page {
+    gap: 16px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .stat-card {
+    padding: 16px;
+  }
+
+  .stat-value {
+    font-size: 20px;
+  }
+
+  .dashboard-header h2 {
+    font-size: 18px;
+  }
+
+  .chart-card {
+    padding: 16px;
+  }
+
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .chart-actions {
+    width: 100%;
+  }
+
+  .select-box-native {
+    min-width: unset;
+    flex: 1;
+  }
+
+  .chart-container {
+    height: 220px;
+  }
 }

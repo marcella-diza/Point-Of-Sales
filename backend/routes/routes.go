@@ -13,6 +13,9 @@ func SetupRoutes(r *gin.Engine) {
 
 	// AUTH (public)
 	api.POST("/login", controllers.Login)
+	api.POST("/forgot-password", controllers.ForgotPassword)
+	api.POST("/verify-otp", controllers.VerifyOTP)
+	api.POST("/reset-password", controllers.ResetPassword)
 
 	// Semua route di bawah ini wajib login
 	protected := api.Group("/")
@@ -48,9 +51,9 @@ func SetupRoutes(r *gin.Engine) {
 	)
 
 	protected.GET("/reports/summary",
-	middleware.RoleMiddleware("admin"),
-	controllers.GetReportSummary,
-)
+		middleware.RoleMiddleware("admin"),
+		controllers.GetReportSummary,
+	)
 
 	// =========================
 	// PRODUCT (admin only)

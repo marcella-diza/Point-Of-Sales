@@ -2,26 +2,74 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Lock, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import Swal from 'sweetalert2';
 import './ResetPasswordPage.css';
 
 const ResetPasswordPage = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [success, setSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const handleResetPassword = (e) => {
+  const handleResetPassword = async (e) => {
     e.preventDefault();
     if (newPassword && newPassword === confirmPassword) {
-      // Typically API call here, passing email, otp, and newPassword
-      setSuccess(true);
+      const email = location.state?.email;
+      const otp = location.state?.otp;
+
+      if (!email || !otp) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Session expired. Please start over.',
+        });
+        navigate('/forgot-password');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const response = await fetch('http://localhost:8080/api/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, otp, password: newPassword }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          setSuccess(true);
+          Swal.fire({
+            icon: 'success',
+            title: 'Success!',
+            text: 'Your password has been reset.',
+            timer: 2000,
+            showConfirmButton: false
+          });
+        } else {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: data.error || 'Failed to reset password.',
+          });
+        }
+      } catch (error) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Connection Error',
+          text: 'Could not connect to the server.',
+        });
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
   return (
     <div className="reset-container">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ delay: 0.1 }}
@@ -40,9 +88,9 @@ const ResetPasswordPage = () => {
                 <label>New Password</label>
                 <div className="input-wrapper">
                   <Lock size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
-                  <input 
-                    type="password" 
-                    placeholder="Enter new password" 
+                  <input
+                    type="password"
+                    placeholder="Enter new password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -55,9 +103,9 @@ const ResetPasswordPage = () => {
                 <label>Confirm Password</label>
                 <div className="input-wrapper">
                   <Lock size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
-                  <input 
-                    type="password" 
-                    placeholder="Confirm new password" 
+                  <input
+                    type="password"
+                    placeholder="Confirm new password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
@@ -66,8 +114,8 @@ const ResetPasswordPage = () => {
                 </div>
               </div>
 
-              <button type="submit" className="btn-reset" disabled={!newPassword || newPassword !== confirmPassword}>
-                Update Password
+              <button type="submit" className="btn-reset" disabled={!newPassword || newPassword !== confirmPassword || loading}>
+                {loading ? 'Updating...' : 'Update Password'}
               </button>
             </form>
           </motion.div>

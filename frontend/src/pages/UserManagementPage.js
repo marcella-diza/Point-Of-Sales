@@ -101,8 +101,8 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
         </div>
 
         <div className="modal-footer">
-          <button 
-            className="btn-add btn-full" 
+          <button
+            className="btn-add btn-full"
             onClick={() => onSave(formData)}
             disabled={!formData.username || !formData.email}
           >
@@ -134,11 +134,9 @@ const UserManagementPage = () => {
     try {
       setLoading(true);
       const data = await getUsers();
-      // Map user_name to username for frontend consistency
       const mappedData = data.map(u => ({
         ...u,
         username: u.user_name,
-        // Map lowercase role if needed, but we keep it title-case for UI
         role: u.role.charAt(0).toUpperCase() + u.role.slice(1)
       }));
       setUsers(mappedData);
@@ -166,10 +164,6 @@ const UserManagementPage = () => {
     setCurrentPage(page);
   };
 
-  const toTitleCase = (str) => {
-    return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  };
-
   const handleSearch         = (val) => { setSearchTerm(val); setCurrentPage(1); };
   const handleRoleChange     = (val) => { setSelectedRole(val); setCurrentPage(1); };
   const handleAdd            = () => { setEditingUser(null); setIsModalOpen(true); };
@@ -181,9 +175,8 @@ const UserManagementPage = () => {
       const payload = {
         user_name: data.username,
         email: data.email,
-        role: data.role.toLowerCase(), // Backend expects lowercase
-        // If password is removed from UI, we provide a default one for backend validation
-        password: data.password || 'User123!' 
+        role: data.role.toLowerCase(),
+        password: data.password || 'User123!'
       };
 
       if (editingUser) {
@@ -191,8 +184,7 @@ const UserManagementPage = () => {
       } else {
         await createUser(payload);
       }
-      
-      
+
       await fetchUsers();
       setIsModalOpen(false);
 
@@ -233,7 +225,7 @@ const UserManagementPage = () => {
         setActionLoading(true);
         await deleteUser(id);
         await fetchUsers();
-        
+
         Swal.fire({
           icon: 'success',
           title: 'Deleted!',
@@ -296,7 +288,7 @@ const UserManagementPage = () => {
           </button>
         </div>
 
-        {/* Table/Content container */}
+        {/* Table card */}
         <div className="card usermgmt-table-card">
           {loading ? (
             <div className="table-loading-state">
@@ -310,111 +302,109 @@ const UserManagementPage = () => {
             </div>
           ) : (
             <>
-              <table className="usermgmt-table">
-                <thead>
-                  <tr>
-                    <th className="col-no">No</th>
-                    <th className="col-user">Username</th>
-                    <th className="col-email">Email</th>
-                    <th className="col-role">Role</th>
-                    <th className="col-login">Created At</th>
-                    <th className="col-actions">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageRows.length === 0 ? (
+              {/* ── Scroll wrapper ── */}
+              <div className="usermgmt-table-scroll">
+                <table className="usermgmt-table">
+                  <thead>
                     <tr>
-                      <td colSpan="6" className="td-empty">No users found.</td>
+                      <th className="col-no">No</th>
+                      <th className="col-user">Username</th>
+                      <th className="col-email">Email</th>
+                      <th className="col-role">Role</th>
+                      <th className="col-login">Created At</th>
+                      <th className="col-actions">Actions</th>
                     </tr>
-                  ) : (
-                    pageRows.map((user, index) => {
-                      const avatarColor = getAvatarColor(user.username || 'U');
-                      const roleStyle = ROLE_STYLE[user.role] || ROLE_STYLE.Cashier;
+                  </thead>
+                  <tbody>
+                    {pageRows.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="td-empty">No users found.</td>
+                      </tr>
+                    ) : (
+                      pageRows.map((user, index) => {
+                        const avatarColor = getAvatarColor(user.username || 'U');
+                        const roleStyle = ROLE_STYLE[user.role] || ROLE_STYLE.Cashier;
 
-                      return (
-                        <tr key={user.id}>
-                          <td className="col-no td-muted">{startIdx + index + 1}</td>
+                        return (
+                          <tr key={user.id}>
+                            <td className="col-no td-muted">{startIdx + index + 1}</td>
 
-                          <td className="col-user">
-                            <div className="user-cell">
-                              <div
-                                className="user-avatar-initials"
-                                style={{ background: avatarColor.bg, color: avatarColor.color }}
-                              >
-                                {getInitials(user.username || 'U')}
+                            <td className="col-user">
+                              <div className="user-cell">
+                                <div
+                                  className="user-avatar-initials"
+                                  style={{ background: avatarColor.bg, color: avatarColor.color }}
+                                >
+                                  {getInitials(user.username || 'U')}
+                                </div>
+                                <span className="user-name-txt">{user.username}</span>
                               </div>
-                              <span className="user-name-txt">{user.username}</span>
-                            </div>
-                          </td>
+                            </td>
 
-                          <td className="col-email">
-                            <span className="email-txt">{user.email}</span>
-                          </td>
+                            <td className="col-email">
+                              <span className="email-txt">{user.email}</span>
+                            </td>
 
-                          <td className="col-role">
-                            <span className="role-badge" style={{ background: roleStyle.bg, color: roleStyle.color }}>
-                              {roleStyle.icon}
-                              {user.role}
-                            </span>
-                          </td>
+                            <td className="col-role">
+                              <span className="role-badge" style={{ background: roleStyle.bg, color: roleStyle.color }}>
+                                {roleStyle.icon}
+                                {user.role}
+                              </span>
+                            </td>
 
-                          <td className="col-login">
-                            <span className="login-date">
-                              {(() => {
-                                const raw = user.created_at || user.createdAt;
-                                if (!raw || raw === '-') return '-';
-                                // Try to extract YYYY-MM-DD from ISO string directly
-                                const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
-                                if (match) {
-                                  return `${match[3]}-${match[2]}-${match[1]}`;
-                                }
-                                const dt = new Date(raw);
-                                if (isNaN(dt.getTime())) return '-';
-                                return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
-                              })()}
-                            </span>
-                            <span className="login-time">
-                              {(() => {
-                                const raw = user.created_at || user.createdAt;
-                                if (!raw || raw === '-') return '-';
-                                // Try to extract HH:mm from ISO string directly (T15:28:00...)
-                                const match = String(raw).match(/[T ](\d{2}):(\d{2})/);
-                                if (match) {
-                                  return `${match[1]}:${match[2]}`;
-                                }
-                                const dt = new Date(raw);
-                                if (isNaN(dt.getTime())) return '-';
-                                return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
-                              })()}
-                            </span>
-                          </td>
+                            <td className="col-login">
+                              <span className="login-date">
+                                {(() => {
+                                  const raw = user.created_at || user.createdAt;
+                                  if (!raw || raw === '-') return '-';
+                                  const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                                  if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+                                  const dt = new Date(raw);
+                                  if (isNaN(dt.getTime())) return '-';
+                                  return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
+                                })()}
+                              </span>
+                              <span className="login-time">
+                                {(() => {
+                                  const raw = user.created_at || user.createdAt;
+                                  if (!raw || raw === '-') return '-';
+                                  const match = String(raw).match(/[T ](\d{2}):(\d{2})/);
+                                  if (match) return `${match[1]}:${match[2]}`;
+                                  const dt = new Date(raw);
+                                  if (isNaN(dt.getTime())) return '-';
+                                  return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+                                })()}
+                              </span>
+                            </td>
 
-                          <td className="col-actions">
-                            <div className="action-btns">
-                              <button 
-                                className="action-icon-btn" 
-                                onClick={() => handleEdit(user)} 
-                                title="Edit"
-                                disabled={actionLoading}
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                              <button 
-                                className="action-icon-btn delete" 
-                                onClick={() => handleDelete(user.id)} 
-                                title="Delete"
-                                disabled={actionLoading}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                            <td className="col-actions">
+                              <div className="action-btns">
+                                <button
+                                  className="action-icon-btn"
+                                  onClick={() => handleEdit(user)}
+                                  title="Edit"
+                                  disabled={actionLoading}
+                                >
+                                  <Edit2 size={16} />
+                                </button>
+                                <button
+                                  className="action-icon-btn delete"
+                                  onClick={() => handleDelete(user.id)}
+                                  title="Delete"
+                                  disabled={actionLoading}
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {/* ── End Scroll wrapper ── */}
 
               <div className="pagination">
                 <div className="pagination-info">
@@ -427,10 +417,8 @@ const UserManagementPage = () => {
                   {(() => {
                     let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
                     let end = Math.min(totalPages, start + 2);
-                    
                     const pages = [];
                     for (let i = start; i <= end; i++) pages.push(i);
-                    
                     return pages.map(p => (
                       <button
                         key={p}

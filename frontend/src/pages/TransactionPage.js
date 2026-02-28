@@ -347,11 +347,40 @@ const TransactionPage = () => {
   const [currentPage,      setCurrentPage]      = useState(1);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [lastTransaction,  setLastTransaction]  = useState(null);
-  const productsPerPage = 8;
+  const [cartOpen,         setCartOpen]         = useState(false);
+  // Responsive products per page: 8 desktop, 9 tablet, 6 mobile
+  const getProductsPerPage = () => {
+    if (window.innerWidth <= 640) return 6;
+    if (window.innerWidth <= 1024) return 9;
+    return 8;
+  };
+  const [productsPerPage, setProductsPerPage] = useState(getProductsPerPage());
+
+  useEffect(() => {
+    const handleResize = () => {
+      const newPPP = getProductsPerPage();
+      setProductsPerPage(prev => {
+        if (prev !== newPPP) setCurrentPage(1);
+        return newPPP;
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  // Lock body scroll when cart drawer is open on mobile/tablet
+  useEffect(() => {
+    if (cartOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [cartOpen]);
 
   const fetchProducts = async () => {
     try {
@@ -449,6 +478,7 @@ const TransactionPage = () => {
       });
 
       setPayModalOpen(false);
+      setCartOpen(false);
       setCart([]);
       setShowToast(true);
       setReceiptModalOpen(true);
@@ -460,6 +490,8 @@ const TransactionPage = () => {
       setIsProcessing(false);
     }
   };
+
+  const totalCartItems = cart.reduce((sum, item) => sum + item.qty, 0);
 
   return (
     <MainLayout>
@@ -494,7 +526,6 @@ const TransactionPage = () => {
             ))}
           </div>
 
-          {/* ── Grid + Pagination dibungkus satu wrapper ── */}
           <div className="product-grid-wrapper">
             <div className="product-grid">
               {loading ? (
@@ -545,7 +576,6 @@ const TransactionPage = () => {
               )}
             </div>
 
-            {/* Pagination — selalu di pojok kanan bawah wrapper */}
             {totalPages > 1 && (
               <div className="product-pagination">
                 <button
@@ -584,11 +614,27 @@ const TransactionPage = () => {
           </div>
         </div>
 
+        {/* ── Cart overlay backdrop (mobile/tablet) ── */}
+        <div
+          className={`cart-overlay ${cartOpen ? 'cart-overlay-visible' : ''}`}
+          onClick={() => setCartOpen(false)}
+        />
+
         {/* ── Right: Cart Panel ── */}
-        <div className="cart-sidebar">
+        <div className={`cart-sidebar ${cartOpen ? 'cart-open' : ''}`}>
           <div className="cart-header">
             <h3>Current Order</h3>
-            <ShoppingCart size={20} color="#007bff" />
+            <div className="cart-header-actions">
+              <ShoppingCart size={20} color="#007bff" />
+              {/* Close button — only visible on mobile/tablet via CSS */}
+              <button
+                className="cart-close-btn"
+                onClick={() => setCartOpen(false)}
+                aria-label="Close cart"
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
 
           <div className="cart-items">
@@ -662,6 +708,18 @@ const TransactionPage = () => {
           </div>
         </div>
       </div>
+
+      {/* ── FAB: floating cart button (tablet/mobile only) ── */}
+      <button
+        className="cart-fab"
+        onClick={() => setCartOpen(prev => !prev)}
+        aria-label="Open cart"
+      >
+        <ShoppingCart size={24} />
+        {totalCartItems > 0 && (
+          <span className="cart-fab-badge">{totalCartItems}</span>
+        )}
+      </button>
 
       <PaymentModal
         isOpen={payModalOpen}

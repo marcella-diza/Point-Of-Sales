@@ -31,12 +31,9 @@ const formatRupiah = (value) => 'Rp ' + Number(value).toLocaleString('id-ID');
 const getImageUrl = (path) => {
   if (!path) return null;
   if (path.startsWith('http')) return path;
-  // Strip legacy prefixes: /uploads/products/ or uploads/products/
   const cleanPath = path.replace(/^\/?uploads\/products\//, '');
   return `${IMAGE_BASE_URL}/${cleanPath}`;
 };
-
-
 
 /* ── Modal ── */
 const ProductModal = ({ isOpen, onClose, onSave, product }) => {
@@ -63,7 +60,6 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    // 10MB limit
     if (file.size > 10 * 1024 * 1024) {
       alert('Maximum file size is 10MB');
       e.target.value = '';
@@ -238,7 +234,6 @@ const InventoryPage = () => {
     try {
       setLoading(true);
       const data = await getProducts();
-      // Map backend product_name to name if needed, but let's keep it consistent
       const mapped = data.map(item => ({
         ...item,
         name: item.product_name,
@@ -294,7 +289,6 @@ const InventoryPage = () => {
       } else {
         await createProduct(formData);
       }
-      
       
       await fetchInventory();
       setIsModalOpen(false);
@@ -403,6 +397,7 @@ const InventoryPage = () => {
           </button>
         </div>
 
+        {/* ── Table card ── */}
         <div className="card inventory-table-card">
           {loading ? (
             <div className="table-loading-state">
@@ -416,112 +411,114 @@ const InventoryPage = () => {
               <button className="btn-retry" onClick={fetchInventory}>Retry</button>
             </div>
           ) : (
-            <table className="inventory-table">
-              <thead>
-                <tr>
-                  <th className="col-no">No</th>
-                  <th className="col-name">Product Name</th>
-                  <th className="col-category">Category</th>
-                   <th className="col-stock">Current Stock</th>
-                  <th className="col-price">Price</th>
-                  <th className="col-date">Last Updated</th>
-                  <th className="col-actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.length === 0 ? (
+            /* ── Scroll wrapper (same pattern as ReportPage) ── */
+            <div className="inventory-table-scroll">
+              <table className="inventory-table">
+                <thead>
                   <tr>
-                    <td colSpan="6" className="td-empty">No products found.</td>
+                    <th className="col-no">No</th>
+                    <th className="col-name">Product Name</th>
+                    <th className="col-category">Category</th>
+                    <th className="col-stock">Current Stock</th>
+                    <th className="col-price">Price</th>
+                    <th className="col-date">Last Updated</th>
+                    <th className="col-actions">Actions</th>
                   </tr>
-                ) : (
-                  pageRows.map((item, index) => {
-                    const status = getStockStatus(item.stock);
-                    const imgSrc = getImageUrl(item.image);
+                </thead>
+                <tbody>
+                  {pageRows.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className="td-empty">No products found.</td>
+                    </tr>
+                  ) : (
+                    pageRows.map((item, index) => {
+                      const status = getStockStatus(item.stock);
+                      const imgSrc = getImageUrl(item.image);
 
-                    return (
-                      <tr key={item.id}>
-                        <td className="col-no td-muted">{startIdx + index + 1}</td>
+                      return (
+                        <tr key={item.id}>
+                          <td className="col-no td-muted">{startIdx + index + 1}</td>
 
-                        <td className="col-name">
-                          <div className="product-cell">
-                            {imgSrc ? (
-                              <img src={imgSrc} alt="" className="table-product-img" />
-                            ) : (
-                              <div className="table-product-img-placeholder" />
-                            )}
-                            <span className="product-name-txt">{item.name}</span>
-                          </div>
-                        </td>
+                          <td className="col-name">
+                            <div className="product-cell">
+                              {imgSrc ? (
+                                <img src={imgSrc} alt="" className="table-product-img" />
+                              ) : (
+                                <div className="table-product-img-placeholder" />
+                              )}
+                              <span className="product-name-txt">{item.name}</span>
+                            </div>
+                          </td>
 
-                        <td className="col-category">
-                          <span className={`category-badge cat-${item.category.toLowerCase()}`}>
-                            {item.category}
-                          </span>
-                        </td>
-
-                        <td className="col-stock">
-                          <div className="stock-status">
-                            <div className="status-dot" style={{ backgroundColor: status.color }} />
-                            <span className="stock-units">{item.stock} portion</span>
-                            {status.label && (
-                              <span className={`stock-tag ${status.tag}`}>{status.label}</span>
-                            )}
-                          </div>
-                        </td>
-
-                         <td className="col-price">
-                          <span className="price-txt">{formatRupiah(item.price)}</span>
-                        </td>
-
-                        <td className="col-date">
-                          <div className="date-cell">
-                            <span className="login-date">
-                              {(() => {
-                                const raw = item.updated_at || item.created_at;
-                                if (!raw) return '-';
-                                const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
-                                if (match) return `${match[3]}-${match[2]}-${match[1]}`;
-                                return '-';
-                              })()}
+                          <td className="col-category">
+                            <span className={`category-badge cat-${item.category.toLowerCase()}`}>
+                              {item.category}
                             </span>
-                            <span className="login-time">
-                              {(() => {
-                                const raw = item.updated_at || item.created_at;
-                                if (!raw) return '-';
-                                const match = String(raw).match(/[T ](\d{2}):(\d{2})/);
-                                if (match) return `${match[1]}:${match[2]}`;
-                                return '-';
-                              })()}
-                            </span>
-                          </div>
-                        </td>
+                          </td>
 
-                        <td className="col-actions">
-                          <div className="action-btns">
-                            <button 
-                              className="action-icon-btn" 
-                              onClick={() => handleEdit(item)}
-                              disabled={actionLoading}
-                            >
-                              <Edit2 size={16} />
-                            </button>
-                            <button 
-                              className="action-icon-btn delete" 
-                              onClick={() => handleDelete(item.id)}
-                              disabled={actionLoading}
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                          <td className="col-stock">
+                            <div className="stock-status">
+                              <div className="status-dot" style={{ backgroundColor: status.color }} />
+                              <span className="stock-units">{item.stock} portion</span>
+                              {status.label && (
+                                <span className={`stock-tag ${status.tag}`}>{status.label}</span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="col-price">
+                            <span className="price-txt">{formatRupiah(item.price)}</span>
+                          </td>
+
+                          <td className="col-date">
+                            <div className="date-cell">
+                              <span className="login-date">
+                                {(() => {
+                                  const raw = item.updated_at || item.created_at;
+                                  if (!raw) return '-';
+                                  const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                                  if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+                                  return '-';
+                                })()}
+                              </span>
+                              <span className="login-time">
+                                {(() => {
+                                  const raw = item.updated_at || item.created_at;
+                                  if (!raw) return '-';
+                                  const match = String(raw).match(/[T ](\d{2}):(\d{2})/);
+                                  if (match) return `${match[1]}:${match[2]}`;
+                                  return '-';
+                                })()}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="col-actions">
+                            <div className="action-btns">
+                              <button 
+                                className="action-icon-btn" 
+                                onClick={() => handleEdit(item)}
+                                disabled={actionLoading}
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              <button 
+                                className="action-icon-btn delete" 
+                                onClick={() => handleDelete(item.id)}
+                                disabled={actionLoading}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
 
           <div className="pagination">
             <div className="pagination-info">
@@ -536,23 +533,21 @@ const InventoryPage = () => {
                 <ChevronLeft size={15} />
               </button>
 
-                  {(() => {
-                    let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
-                    let end = Math.min(totalPages, start + 2);
-                    
-                    const pages = [];
-                    for (let i = start; i <= end; i++) pages.push(i);
-                    
-                    return pages.map(p => (
-                      <button
-                        key={p}
-                        className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
-                        onClick={() => goTo(p)}
-                      >
-                        {p}
-                      </button>
-                    ));
-                  })()}
+              {(() => {
+                let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+                let end = Math.min(totalPages, start + 2);
+                const pages = [];
+                for (let i = start; i <= end; i++) pages.push(i);
+                return pages.map(p => (
+                  <button
+                    key={p}
+                    className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
+                    onClick={() => goTo(p)}
+                  >
+                    {p}
+                  </button>
+                ));
+              })()}
 
               <button
                 className="page-btn"
@@ -562,7 +557,9 @@ const InventoryPage = () => {
                 <ChevronRight size={15} />
               </button>
             </div>
+          </div>
         </div>
+
       </div>
 
       <ProductModal

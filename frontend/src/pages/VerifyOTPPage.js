@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { KeyRound, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
+import Swal from 'sweetalert2';
 import './VerifyOTPPage.css';
 
 const VerifyOTPPage = () => {
@@ -10,6 +11,7 @@ const VerifyOTPPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     // If user comes from forgot password, they should have passed the email
@@ -23,7 +25,7 @@ const VerifyOTPPage = () => {
 
   const handleOtpChange = (index, value) => {
     if (isNaN(value)) return;
-    
+
     const newOtp = [...otp];
     newOtp[index] = value;
     setOtp(newOtp);
@@ -40,17 +42,51 @@ const VerifyOTPPage = () => {
     }
   };
 
-  const handleVerifyOTP = (e) => {
+  const handleVerifyOTP = async (e) => {
     e.preventDefault();
     const otpValue = otp.join('');
-    if (otpValue.length === 6) {
-      navigate('/reset-password', { state: { email, otp: otpValue } });
+    if (otpValue.length !== 6) return;
+
+    setLoading(true);
+    try {
+      const response = await fetch('http://localhost:8080/api/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp: otpValue }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        Swal.fire({
+          icon: 'success',
+          title: 'OTP Verified',
+          text: 'You can now reset your password.',
+          timer: 1500,
+          showConfirmButton: false
+        });
+        navigate('/reset-password', { state: { email, otp: otpValue } });
+      } else {
+        Swal.fire({
+          icon: 'error',
+          title: 'Verification Failed',
+          text: data.error || 'Invalid or expired OTP.',
+        });
+      }
+    } catch (error) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Connection Error',
+        text: 'Could not connect to the server.',
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="verify-container">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ delay: 0.1 }}
@@ -61,7 +97,7 @@ const VerifyOTPPage = () => {
             <KeyRound size={24} />
           </div>
           <h2>Verify OTP</h2>
-          <p className="subtitle">Enter the 6-digit code we sent to<br/><strong>{email || 'your email'}</strong></p>
+          <p className="subtitle">Enter the 6-digit code we sent to<br /><strong>{email || 'your email'}</strong></p>
 
           <form onSubmit={handleVerifyOTP}>
             <div className="otp-container">
@@ -80,8 +116,8 @@ const VerifyOTPPage = () => {
               ))}
             </div>
 
-            <button type="submit" className="btn-verify" disabled={otp.join('').length < 6}>
-              Verify Code
+            <button type="submit" className="btn-verify" disabled={otp.join('').length < 6 || loading}>
+              {loading ? 'Verifying...' : 'Verify Code'}
             </button>
           </form>
           <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', color: '#6c757d' }}>
