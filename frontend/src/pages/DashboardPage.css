@@ -15,18 +15,19 @@
 .dashboard-header h2 {
   font-size: 22px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--text-primary);
 }
 
 .badge-dashboard {
   padding: 4px 10px;
-  background: #f1f5f9;
+  background: var(--input-bg);
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
-  color: #64748b;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  border: 1px solid var(--border-color);
 }
 
 /* ── Stats Grid — desktop: 4 columns ── */
@@ -58,20 +59,28 @@
 .stat-label {
   font-size: 11px;
   font-weight: 700;
-  color: #8a92a6;
+  color: #8a92a6; /* User preferred muted color */
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 6px;
   display: block;
 }
 
+body.dark-mode .stat-label {
+  color: #8a92a6;
+}
+
 .stat-value {
   font-size: 22px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--text-primary);
   line-height: 1.2;
   margin-bottom: 6px;
   display: block;
+}
+
+body.dark-mode .stat-value {
+  color: #ffffff !important;
 }
 
 .stat-avg {
@@ -88,25 +97,26 @@
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 4px;
-  color: #8a92a6;
-  background: #f1f5f9;
+  color: var(--text-secondary);
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
 }
 
 .stat-trend-pill.trend-up {
   color: #007bff;
-  background: #eef6ff;
+  background: rgba(0, 123, 255, 0.1);
 }
 
 .trend-info {
   font-size: 11px;
-  color: #8a92a6;
+  color: var(--text-secondary);
 }
 
 .needs-action {
   position: absolute;
   right: 16px;
   top: 16px;
-  background: #fff4e5;
+  background: rgba(245, 158, 11, 0.1);
   color: #f59e0b;
   padding: 3px 10px;
   border-radius: 20px;
@@ -131,13 +141,13 @@
 .chart-title h2 {
   font-size: 16px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
 .chart-title p {
   font-size: 12px;
-  color: #8a92a6;
+  color: var(--text-secondary);
 }
 
 .chart-actions {
@@ -152,10 +162,14 @@
   display: flex;
   align-items: center;
   min-width: 150px;
-  background: white;
+  background: var(--input-bg);
   border: 1px solid var(--border-color);
   border-radius: 10px;
   overflow: hidden;
+}
+
+body.dark-mode .select-box-native {
+  background: var(--hover-bg) !important;
 }
 
 .select-box-native select {
@@ -167,15 +181,24 @@
   border: none;
   font-size: 14px;
   font-family: inherit;
-  color: #1a1a1a;
+  color: var(--text-primary);
   cursor: pointer;
   outline: none;
+}
+
+body.dark-mode .select-box-native select {
+  color: #ffffff !important;
+}
+
+.select-box-native select option {
+  background: var(--card-bg);
+  color: var(--text-primary);
 }
 
 .select-chevron {
   position: absolute;
   right: 14px;
-  color: #8a92a6;
+  color: var(--text-secondary);
   pointer-events: none;
 }
 
@@ -196,7 +219,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #6c757d;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -205,6 +228,27 @@
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
+}
+
+/* ── Recharts Overrides ── */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: var(--border-color);
+}
+
+.recharts-default-tooltip {
+  background-color: var(--card-bg) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+.recharts-tooltip-label {
+  color: var(--text-primary) !important;
+}
+
+.recharts-tooltip-item {
+  color: var(--text-primary) !important;
 }
 
 /* ═══════════════════════════════════════

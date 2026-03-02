@@ -124,6 +124,30 @@ func GetDashboard(c *gin.Context) {
 		Order("month asc").
 		Pluck("month", &availableMonths)
 
+	// Ensure current month is available if looking at current year
+	now := time.Now()
+	if selectedYear == now.Year() {
+		hasCurrentMonth := false
+		currentMonth := int(now.Month())
+		for _, m := range availableMonths {
+			if m == currentMonth {
+				hasCurrentMonth = true
+				break
+			}
+		}
+		if !hasCurrentMonth {
+			availableMonths = append(availableMonths, currentMonth)
+			// Sort availableMonths
+			for i := 0; i < len(availableMonths); i++ {
+				for j := i + 1; j < len(availableMonths); j++ {
+					if availableMonths[i] > availableMonths[j] {
+						availableMonths[i], availableMonths[j] = availableMonths[j], availableMonths[i]
+					}
+				}
+			}
+		}
+	}
+
 	// =========================
 	// RESPONSE
 	// =========================

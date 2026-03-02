@@ -3,9 +3,14 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, LogIn, Rocket, Loader2, User, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { login, setToken, setUser } from '../services/api';
+import translations from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import './LoginPage.css';
 
 const LoginPage = () => {
+  const { isDarkMode } = useTheme();
+  const lang = localStorage.getItem('app_lang') || 'EN';
+  const t = translations[lang].auth.login;
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,7 +48,7 @@ const LoginPage = () => {
           <Rocket size={32} />
         </div>
         <h1>POS <span>Antigravity</span></h1>
-        <p>Professional POS & Inventory Management</p>
+        <p>{t.title}</p>
       </motion.div>
 
       <motion.div 
@@ -52,18 +57,18 @@ const LoginPage = () => {
         transition={{ delay: 0.1 }}
         className="login-card"
       >
-        <h2>Welcome Back</h2>
-        <p className="subtitle">Please enter your credentials to continue.</p>
+        <h2>{t.welcome}</h2>
+        <p className="subtitle">{t.subtitle}</p>
 
         <form onSubmit={handleLogin}>
           {error && <div className="error-message">{error}</div>}
           <div className="form-group">
-            <label>Username</label>
+            <label>{t.username}</label>
             <div className="input-wrapper">
               <User size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
               <input 
                 type="text" 
-                placeholder="username" 
+                placeholder={t.username_placeholder} 
                 value={formData.username}
                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                 required
@@ -73,7 +78,7 @@ const LoginPage = () => {
           </div>
 
           <div className="form-group">
-            <label>Password</label>
+            <label>{t.password}</label>
             <div className="input-wrapper">
               <Lock size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
               <input 
@@ -94,14 +99,14 @@ const LoginPage = () => {
           </div>
 
           <div className="form-options">
-            <Link to="/forgot-password" title="Forgot Password?" className="forgot-password">Forgot Password?</Link>
+            <Link to="/forgot-password" title={t.forgot_password} className="forgot-password">{t.forgot_password}</Link>
           </div>
 
           <button type="submit" className="btn-signin" disabled={loading}>
             {loading ? (
-              <>Processing... <Loader2 size={18} className="animate-spin" /></>
+              <>{lang === 'EN' ? 'Processing...' : 'Memproses...'} <Loader2 size={18} className="animate-spin" /></>
             ) : (
-              <>Sign In <LogIn size={18} /></>
+              <>{t.sign_in} <LogIn size={18} /></>
             )}
           </button>
         </form>

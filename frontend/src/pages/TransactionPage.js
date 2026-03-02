@@ -4,6 +4,8 @@ import MainLayout from '../layouts/MainLayout';
 import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getProducts, createTransaction, IMAGE_BASE_URL } from '../services/api';
+import translations, { getLanguage } from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import './TransactionPage.css';
 
 const getImageUrl = (path) => {
@@ -38,7 +40,7 @@ const CAT_CLASS = {
 };
 
 /* ── Payment Modal ── */
-const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, isProcessing }) => {
+const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, isProcessing, t, isDarkMode }) => {
   const [method,       setMethod]       = useState('Cash');
   const [amountStr,    setAmountStr]    = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -78,14 +80,14 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
         className="pay-modal"
       >
         <div className="pay-modal-header">
-          <h3>Payment Order</h3>
+          <h3>{t.transaction.payment_order}</h3>
           <button className="icon-btn" onClick={handleClose}><X size={20} /></button>
         </div>
 
         <div className="pay-modal-body">
           {/* Left: order summary */}
           <div className="pay-left">
-            <p className="pay-section-label">Order Summary</p>
+            <p className="pay-section-label">{t.transaction.order_summary}</p>
             <div className="pay-items-list">
               {cart.map(item => (
                 <div key={item.id} className="pay-item-row">
@@ -106,11 +108,11 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
             </div>
             <div className="pay-divider" />
             <div className="pay-summary-row">
-              <span>Subtotal</span>
+              <span>{t.transaction.subtotal}</span>
               <span>{formatRupiah(subtotal)}</span>
             </div>
             <div className="pay-summary-row">
-              <span>Tax (10%)</span>
+              <span>{t.transaction.tax} (10%)</span>
               <span>{formatRupiah(tax)}</span>
             </div>
             <div className="pay-summary-row pay-total-row">
@@ -123,12 +125,12 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
 
           {/* Right: payment inputs */}
           <div className="pay-right">
-            <p className="pay-section-label">Payment Details</p>
+            <p className="pay-section-label">{t.transaction.payment_details}</p>
 
             <div className="pay-input-group">
-              <label>Payment Method</label>
+              <label>{t.transaction.payment_method}</label>
               <div className="pay-method-btns">
-                {PAYMENT_METHODS.map(m => (
+                {['Cash', 'QRIS'].map(m => (
                   <button
                     key={m}
                     className={`pay-method-btn ${method === m ? 'active' : ''}`}
@@ -136,7 +138,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
                   >
                     {m === 'Cash' && <Banknote size={15} />}
                     {m === 'QRIS' && <QrCode size={15} />}
-                    {m}
+                    {m === 'Cash' ? t.transaction.methods.cash : t.transaction.methods.qris}
                   </button>
                 ))}
               </div>
@@ -145,7 +147,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
             {method === 'Cash' && (
               <>
                 <div className="pay-input-group">
-                  <label>Amount Paid</label>
+                  <label>{t.transaction.amount_paid}</label>
                   <div className="pay-amount-wrap">
                     <span className="pay-rp-prefix">Rp</span>
                     <input
@@ -164,7 +166,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
                   )}
                 </div>
                 <div className="pay-input-group">
-                  <label>Change</label>
+                  <label>{t.transaction.change}</label>
                   <div className={`pay-change-box ${isAmountSufficient && paid > 0 ? 'has-change' : ''}`}>
                     <span>{isAmountSufficient && paid > 0 ? formatRupiah(change) : 'Rp 0'}</span>
                   </div>
@@ -175,20 +177,20 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
             {method === 'QRIS' && (
               <div className="pay-qris-info">
                 <div className="qris-icon">
-                  <QrCode size={28} color="#007bff" />
+                  <QrCode size={28} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
                 </div>
-                <p>Scan QRIS to complete payment</p>
+                <p>{t.transaction.scan_qris}</p>
                 <span>{formatRupiah(total)}</span>
               </div>
             )}
 
             <div className="pay-input-group">
-              <label>Customer Name</label>
+              <label>{t.transaction.customer_name}</label>
               <div className="pay-name-wrap">
                 <User size={15} className="pay-name-icon" />
                 <input
                   type="text"
-                  placeholder="Input Customer Name"
+                  placeholder={t.transaction.input_customer_name}
                   value={customerName}
                   onChange={e => setCustomerName(e.target.value)}
                 />
@@ -198,13 +200,13 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
         </div>
 
         <div className="pay-modal-footer">
-          <button className="btn-close-pay" onClick={handleClose}>Close</button>
+          <button className="btn-close-pay" onClick={handleClose}>{t.transaction.close}</button>
           <button
             className="btn-confirm-pay"
             disabled={!canPay || isProcessing}
             onClick={handleConfirm}
           >
-            {isProcessing ? <Loader2 className="animate-spin" size={18} /> : 'Confirm Payment'}
+            {isProcessing ? <Loader2 className="animate-spin" size={18} /> : t.transaction.confirm_payment}
           </button>
         </div>
       </motion.div>
@@ -213,7 +215,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
 };
 
 /* ── Receipt Modal ── */
-const ReceiptModal = ({ isOpen, onClose, data }) => {
+const ReceiptModal = ({ isOpen, onClose, data, t }) => {
   if (!isOpen || !data) return null;
 
   const handlePrint = () => {
@@ -237,15 +239,15 @@ const ReceiptModal = ({ isOpen, onClose, data }) => {
 
           <div className="receipt-info">
             <div className="info-row">
-              <span>Date:</span>
+              <span>{t.lang === 'EN' ? 'Date' : 'Tanggal'}:</span>
               <span>{data.date}</span>
             </div>
             <div className="info-row">
-              <span>Customer:</span>
+              <span>{t.transaction.customer_name}:</span>
               <span>{data.customerName}</span>
             </div>
             <div className="info-row">
-              <span>Payment:</span>
+              <span>{t.transaction.payment_method}:</span>
               <span>{data.method}</span>
             </div>
           </div>
@@ -271,11 +273,11 @@ const ReceiptModal = ({ isOpen, onClose, data }) => {
 
           <div className="receipt-totals">
             <div className="total-row">
-              <span>Subtotal</span>
+              <span>{t.transaction.subtotal}</span>
               <span>{formatRupiah(data.subtotal)}</span>
             </div>
             <div className="total-row">
-              <span>Tax (10%)</span>
+              <span>{t.transaction.tax} (10%)</span>
               <span>{formatRupiah(data.tax)}</span>
             </div>
             <div className="total-row grand-total">
@@ -288,28 +290,28 @@ const ReceiptModal = ({ isOpen, onClose, data }) => {
 
           <div className="receipt-payments">
             <div className="info-row">
-              <span>Paid</span>
+              <span>{t.transaction.amount_paid}</span>
               <span>{formatRupiah(data.paid)}</span>
             </div>
             <div className="info-row">
-              <span>Change</span>
+              <span>{t.transaction.change}</span>
               <span>{formatRupiah(data.change)}</span>
             </div>
           </div>
 
           <div className="receipt-footer">
             <div className="receipt-divider-thick" />
-            <p>Thank You For Your Purchase!</p>
-            <p>Please come again</p>
+            <p>{t.lang === 'EN' ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian Anda!'}</p>
+            <p>{t.lang === 'EN' ? 'Please come again' : 'Datang kembali ya'}</p>
           </div>
         </div>
 
         <div className="receipt-actions">
           <button className="btn-print-receipt" onClick={handlePrint}>
-            Print Receipt
+            {t.transaction.print_receipt}
           </button>
           <button className="btn-close-receipt" onClick={onClose}>
-            Done
+            {t.transaction.done}
           </button>
         </div>
       </motion.div>
@@ -318,7 +320,7 @@ const ReceiptModal = ({ isOpen, onClose, data }) => {
 };
 
 /* ── Success Toast ── */
-const SuccessToast = ({ show }) => (
+const SuccessToast = ({ show, t }) => (
   <AnimatePresence>
     {show && (
       <motion.div
@@ -327,7 +329,7 @@ const SuccessToast = ({ show }) => (
         exit={{ opacity: 0, y: 40 }}
         className="success-toast"
       >
-        ✓ Payment successful!
+        ✓ {t.lang === 'EN' ? 'Payment successful!' : 'Pembayaran berhasil!'}
       </motion.div>
     )}
   </AnimatePresence>
@@ -335,6 +337,7 @@ const SuccessToast = ({ show }) => (
 
 /* ── Main Page ── */
 const TransactionPage = () => {
+  const { isDarkMode } = useTheme();
   const [products,         setProducts]         = useState([]);
   const [loading,          setLoading]          = useState(true);
   const [error,            setError]            = useState(null);
@@ -348,6 +351,15 @@ const TransactionPage = () => {
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [lastTransaction,  setLastTransaction]  = useState(null);
   const [cartOpen,         setCartOpen]         = useState(false);
+  const [lang, setLangState] = useState(getLanguage());
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = { ...translations[lang], lang };
   // Responsive products per page: 8 desktop, 9 tablet, 6 mobile
   const getProductsPerPage = () => {
     if (window.innerWidth <= 640) return 6;
@@ -417,12 +429,12 @@ const TransactionPage = () => {
   const addToCart = (product) => {
     const existing = cart.find(item => item.id === product.id);
     if (existing) {
-      if (existing.qty >= product.stock) { alert('Stock limit reached'); return; }
+      if (existing.qty >= product.stock) { alert(lang === 'EN' ? 'Stock limit reached' : 'Batas stok tercapai'); return; }
       setCart(cart.map(item =>
         item.id === product.id ? { ...item, qty: item.qty + 1 } : item
       ));
     } else {
-      if (product.stock <= 0) { alert('Product out of stock'); return; }
+      if (product.stock <= 0) { alert(lang === 'EN' ? 'Product out of stock' : 'Produk habis'); return; }
       setCart([...cart, {
         id: product.id,
         name: product.product_name,
@@ -500,15 +512,15 @@ const TransactionPage = () => {
         {/* ── Left: Product Panel ── */}
         <div className="product-section">
           <div className="tx-header">
-            <h2>Transaction</h2>
-            <span className="badge-tx">NEW ORDER</span>
+            <h2>{t.transaction.transaction}</h2>
+            <span className="badge-tx">{t.transaction.new_order}</span>
           </div>
 
           <div className="tx-search">
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder={t.transaction.search_products + "..."}
               value={searchTerm}
               onChange={(e) => handleSearchChange(e.target.value)}
             />
@@ -521,7 +533,7 @@ const TransactionPage = () => {
                 className={`category-tag ${selectedCategory === cat ? 'active' : ''}`}
                 onClick={() => handleCategoryChange(cat)}
               >
-                {cat}
+                {t.transaction.categories[cat.toLowerCase()]}
               </button>
             ))}
           </div>
@@ -531,7 +543,7 @@ const TransactionPage = () => {
               {loading ? (
                 <div className="tx-loading">
                   <Loader2 className="spinner" size={40} />
-                  <p>Loading products...</p>
+                  <p>{t.lang === 'EN' ? 'Loading products...' : 'Memuat produk...'}</p>
                 </div>
               ) : error ? (
                 <div className="tx-error">
@@ -540,7 +552,7 @@ const TransactionPage = () => {
                   <button onClick={fetchProducts}>Retry</button>
                 </div>
               ) : currentProducts.length === 0 ? (
-                <div className="tx-empty">No products found.</div>
+                <div className="tx-empty">{t.lang === 'EN' ? 'No products found.' : 'Produk tidak ditemukan.'}</div>
               ) : (
                 currentProducts.map(product => {
                   const uiCategory = CAT_MAP[product.category] || product.category;
@@ -567,7 +579,7 @@ const TransactionPage = () => {
                         <h4>{product.product_name}</h4>
                         <div className="product-meta">
                           <span className="price">{formatRupiah(product.price)}</span>
-                          <span className="stock">Stock: {product.stock}</span>
+                          <span className="stock">{t.transaction.categories.stock}: {product.stock}</span>
                         </div>
                       </div>
                     </motion.div>
@@ -623,9 +635,9 @@ const TransactionPage = () => {
         {/* ── Right: Cart Panel ── */}
         <div className={`cart-sidebar ${cartOpen ? 'cart-open' : ''}`}>
           <div className="cart-header">
-            <h3>Current Order</h3>
+            <h3>{t.lang === 'EN' ? 'Current Order' : 'Pesanan Saat Ini'}</h3>
             <div className="cart-header-actions">
-              <ShoppingCart size={20} color="#007bff" />
+              <ShoppingCart size={20} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
               {/* Close button — only visible on mobile/tablet via CSS */}
               <button
                 className="cart-close-btn"
@@ -678,19 +690,19 @@ const TransactionPage = () => {
             {cart.length === 0 && (
               <div className="cart-empty">
                 <ShoppingCart size={32} color="#dee2e6" />
-                <p>No items in cart</p>
-                <span>Click a product to add it</span>
+                <p>{t.transaction.no_items}</p>
+                <span>{t.transaction.click_to_add}</span>
               </div>
             )}
           </div>
 
           <div className="cart-footer">
             <div className="summary-line">
-              <span>Subtotal</span>
+              <span>{t.transaction.subtotal}</span>
               <span>{formatRupiah(subtotal)}</span>
             </div>
             <div className="summary-line">
-              <span>Tax (10%)</span>
+              <span>{t.transaction.tax} (10%)</span>
               <span>{formatRupiah(tax)}</span>
             </div>
             <div className="summary-line total">
@@ -703,7 +715,7 @@ const TransactionPage = () => {
               onClick={() => setPayModalOpen(true)}
             >
               <ShoppingCart size={18} />
-              Proceed to Payment
+              {t.transaction.proceed_to_payment}
             </button>
           </div>
         </div>
@@ -730,14 +742,17 @@ const TransactionPage = () => {
         tax={tax}
         total={total}
         isProcessing={isProcessing}
+        t={t}
+        isDarkMode={isDarkMode}
       />
 
-      <SuccessToast show={showToast} />
+      <SuccessToast show={showToast} t={t} />
 
       <ReceiptModal
         isOpen={receiptModalOpen}
         onClose={() => setReceiptModalOpen(false)}
         data={lastTransaction}
+        t={t}
       />
     </MainLayout>
   );

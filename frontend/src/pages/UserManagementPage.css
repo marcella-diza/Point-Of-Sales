@@ -20,18 +20,19 @@
 .usermgmt-title h2 {
   font-size: 22px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--text-primary);
 }
 
 .badge-usermgmt {
   padding: 4px 10px;
-  background: #f1f5f9;
+  background: var(--input-bg);
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
-  color: #64748b;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  border: 1px solid var(--border-color);
 }
 
 /* ── Controls row ── */
@@ -51,24 +52,29 @@
 .search-wrapper .search-icon {
   position: absolute;
   left: 16px;
-  color: #8a92a6;
+  color: var(--text-secondary);
   pointer-events: none;
 }
 
 .search-wrapper input {
   width: 100%;
   padding: 11px 16px 11px 46px;
-  background: white;
+  background: var(--card-bg);
   border: 1px solid var(--border-color);
   border-radius: 10px;
   font-size: 14px;
-  color: #1a1a1a;
+  color: var(--text-primary);
   font-family: inherit;
   outline: none;
 }
 
+body.dark-mode .search-wrapper input {
+  background-color: var(--card-bg) !important;
+  color: var(--text-primary) !important;
+}
+
 .search-wrapper input::placeholder {
-  color: #8a92a6;
+  color: var(--text-secondary);
 }
 
 .select-box-native {
@@ -76,7 +82,7 @@
   display: flex;
   align-items: center;
   min-width: 180px;
-  background: white;
+  background: var(--card-bg);
   border: 1px solid var(--border-color);
   border-radius: 10px;
   overflow: hidden;
@@ -91,20 +97,25 @@
   border: none;
   font-size: 14px;
   font-family: inherit;
-  color: #1a1a1a;
+  color: var(--text-primary);
   cursor: pointer;
   outline: none;
+}
+
+body.dark-mode .select-box-native select {
+  background-color: var(--card-bg) !important;
+  color: var(--text-primary) !important;
 }
 
 .select-chevron {
   position: absolute;
   right: 14px;
-  color: #8a92a6;
+  color: var(--text-secondary);
   pointer-events: none;
 }
 
 .btn-add {
-  background: #007bff;
+  background: var(--primary);
   color: white;
   padding: 11px 20px;
   border-radius: 10px;
@@ -117,20 +128,21 @@
   flex-shrink: 0;
   border: none;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: all 0.2s ease;
 }
 
 .btn-add:hover {
-  background: #0069d9;
+  background: var(--primary-hover);
 }
 
 /* ── Table card ── */
-/* PENTING: hapus overflow:hidden agar scroll wrapper bisa bekerja */
 .usermgmt-table-card {
   padding: 0;
+  overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
 }
 
-/* ── Scroll wrapper — kunci utama horizontal scroll ── */
 .usermgmt-table-scroll {
   width: 100%;
   overflow-x: auto;
@@ -154,10 +166,10 @@
 .usermgmt-table th {
   padding: 14px 20px;
   text-align: left;
-  background: #fafbfc;
+  background: var(--bg-main);
   font-size: 11px;
   font-weight: 700;
-  color: #8a92a6;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.4px;
   border-bottom: 1px solid var(--border-color);
@@ -169,6 +181,11 @@
   border-bottom: 1px solid var(--border-color);
   font-size: 14px;
   vertical-align: middle;
+  color: var(--text-primary);
+}
+
+body.dark-mode .usermgmt-table td {
+  color: var(--text-primary) !important;
 }
 
 .usermgmt-table tbody tr:last-child td {
@@ -176,11 +193,11 @@
 }
 
 .usermgmt-table tbody tr:hover {
-  background: #fafbfc;
+  background: var(--hover-bg);
 }
 
 .td-muted {
-  color: #8a92a6;
+  color: var(--text-secondary);
   text-align: center;
 }
 
@@ -189,14 +206,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.user-avatar-img {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
 }
 
 .user-avatar-initials {
@@ -214,16 +223,19 @@
 
 .user-name-txt {
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--text-primary);
   font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+body.dark-mode .user-name-txt,
+body.dark-mode .email-txt,
+body.dark-mode .login-date {
+  color: #ffffff !important;
 }
 
 .email-txt {
   font-size: 13px;
-  color: #475569;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -242,18 +254,23 @@
   white-space: nowrap;
 }
 
+/* Admin/Cashier specific styles that look good in both modes */
+body.dark-mode .role-badge {
+    background: var(--input-bg) !important;
+}
+
 /* Created At */
 .login-date {
   display: block;
   font-size: 13px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--text-primary);
 }
 
 .login-time {
   display: block;
   font-size: 11px;
-  color: #8a92a6;
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 
@@ -268,26 +285,42 @@
   width: 32px;
   height: 32px;
   border-radius: 7px;
-  background: #f8f9fa;
+  background: var(--input-bg);
   border: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--primary);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.action-icon-btn:hover {
-  background: #eef6ff;
-  border-color: #007bff;
-  color: #007bff;
+body.dark-mode .action-icon-btn {
+  background: var(--input-bg) !important;
+  border-color: var(--border-color) !important;
+  color: var(--primary) !important;
 }
 
-.action-icon-btn.delete:hover {
-  background: #fef2f2;
-  border-color: #ef4444;
-  color: #ef4444;
+.action-icon-btn:hover,
+body.dark-mode .action-icon-btn:hover {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: white !important;
+}
+
+.action-icon-btn.delete {
+    color: var(--danger);
+}
+
+body.dark-mode .action-icon-btn.delete {
+    color: var(--danger) !important;
+}
+
+.action-icon-btn.delete:hover,
+body.dark-mode .action-icon-btn.delete:hover {
+  background: var(--danger) !important;
+  border-color: var(--danger) !important;
+  color: white !important;
 }
 
 /* ── Pagination ── */
@@ -301,7 +334,7 @@
 
 .pagination-info {
   font-size: 13px;
-  color: #8a92a6;
+  color: var(--text-secondary);
 }
 
 .pagination-btns {
@@ -318,8 +351,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: white;
-  color: #6c757d;
+  background: var(--card-bg);
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -327,24 +360,38 @@
   font-family: inherit;
 }
 
+body.dark-mode .page-btn {
+  background-color: var(--card-bg) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
 .page-btn:hover:not(:disabled) {
-  border-color: #007bff;
-  color: #007bff;
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--hover-bg);
 }
 
 .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .page-btn-active {
-  background: #007bff !important;
+  background: #3b82f6 !important;
   color: white !important;
-  border-color: #007bff !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+}
+
+body.dark-mode .page-btn-active {
+  background: #60a5fa !important;
+  color: #0f172a !important;
+  border-color: #60a5fa !important;
 }
 
 /* ── Modal ── */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -353,16 +400,21 @@
   padding: 16px;
 }
 
-.modal-content {
-  background: white;
+.usermgmt-modal {
+  background: var(--card-bg);
   width: 100%;
   max-width: 500px;
   border-radius: 16px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--card-shadow);
   overflow: hidden;
+  border: 1px solid var(--border-color);
 }
 
-.modal-header {
+body.dark-mode .usermgmt-modal {
+  background-color: var(--card-bg) !important;
+}
+
+.usermgmt-modal-header {
   padding: 24px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
@@ -370,14 +422,14 @@
   justify-content: space-between;
 }
 
-.modal-header h3 {
+.usermgmt-modal-header h3 {
   font-size: 18px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--text-primary);
 }
 
 .icon-btn {
-  color: #64748b;
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -389,18 +441,22 @@
   transition: background 0.15s;
 }
 
-.icon-btn:hover { background: #f1f5f9; }
+.icon-btn:hover { 
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
 
-.modal-body {
+.usermgmt-modal-body {
   padding: 24px;
   max-height: 70vh;
   overflow-y: auto;
 }
 
-.modal-footer {
+.usermgmt-modal-footer {
   padding: 16px 24px;
   border-top: 1px solid var(--border-color);
   display: flex;
+  background: var(--bg-main);
 }
 
 .btn-add.btn-full {
@@ -411,7 +467,7 @@
 }
 
 /* ── Form fields ── */
-.modal-form {
+.usermgmt-modal-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -426,7 +482,7 @@
 .input-group label {
   font-size: 13px;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .input-group input,
@@ -436,15 +492,27 @@
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
-  color: #1a1a1a;
-  background: white;
+  color: var(--text-primary);
+  background: var(--card-bg);
   transition: border-color 0.2s;
   outline: none;
+  appearance: none;
+}
+
+body.dark-mode .input-group input,
+body.dark-mode .input-group select {
+  background-color: var(--input-bg) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
+body.dark-mode .input-group input::placeholder {
+  color: var(--text-secondary) !important;
 }
 
 .input-group input:focus,
 .input-group select:focus {
-  border-color: #007bff;
+  border-color: var(--primary);
 }
 
 .input-with-icon {
@@ -456,7 +524,7 @@
 .input-with-icon .input-icon {
   position: absolute;
   left: 14px;
-  color: #6c757d;
+  color: var(--text-secondary);
   pointer-events: none;
   z-index: 1;
 }
@@ -469,10 +537,11 @@
 }
 
 .disabled-input {
-  background-color: #f8fafc !important;
+  background-color: var(--bg-main) !important;
   cursor: not-allowed;
-  color: #64748b;
-  border-color: #e2e8f0 !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border-color) !important;
+  opacity: 0.7;
 }
 
 /* ── Loading / Error states ── */
@@ -484,12 +553,12 @@
   justify-content: center;
   padding: 80px 40px;
   gap: 16px;
-  color: #64748b;
+  color: var(--text-secondary);
 }
 
 .spinner {
   animation: spin 1s linear infinite;
-  color: #007bff;
+  color: var(--primary);
 }
 
 @keyframes spin {
@@ -499,7 +568,7 @@
 
 .btn-retry {
   padding: 8px 16px;
-  background: #007bff;
+  background: var(--primary);
   color: white;
   border: none;
   border-radius: 6px;
@@ -511,7 +580,7 @@
 .td-empty {
   text-align: center;
   padding: 40px !important;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-style: italic;
 }
 
@@ -520,7 +589,6 @@
    RESPONSIVE — TABLET  ≤ 1024px
 ══════════════════════════════════════════════════ */
 @media (max-width: 1024px) {
-
   .usermgmt-controls { flex-wrap: wrap; gap: 10px; }
   .search-wrapper    { flex: 1 1 100%; }
   .select-box-native { flex: 1; min-width: 0; }
@@ -535,7 +603,6 @@
    RESPONSIVE — MOBILE  ≤ 640px
 ══════════════════════════════════════════════════ */
 @media (max-width: 640px) {
-
   .usermgmt-container { gap: 16px; }
   .usermgmt-title h2  { font-size: 18px; }
 
@@ -546,8 +613,7 @@
   .usermgmt-table th { font-size: 10px; padding: 10px 12px; }
   .usermgmt-table td { font-size: 12px; padding: 10px 12px; }
 
-  .user-avatar-initials,
-  .user-avatar-img { width: 28px; height: 28px; font-size: 10px; }
+  .user-avatar-initials { width: 28px; height: 28px; font-size: 10px; }
 
   .user-name-txt { font-size: 12px; }
   .email-txt     { font-size: 11px; }
@@ -560,6 +626,6 @@
 
   /* Modal — bottom sheet */
   .modal-overlay { align-items: flex-end; padding: 0; }
-  .modal-content { border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; }
-  .modal-body    { max-height: none; }
+  .usermgmt-modal { border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; }
+  .usermgmt-modal-body    { max-height: none; }
 }

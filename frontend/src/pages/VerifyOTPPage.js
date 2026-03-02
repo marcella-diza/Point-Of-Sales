@@ -3,9 +3,14 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { KeyRound, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Swal from 'sweetalert2';
+import translations from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import './VerifyOTPPage.css';
 
 const VerifyOTPPage = () => {
+  const { isDarkMode } = useTheme();
+  const lang = localStorage.getItem('app_lang') || 'EN';
+  const tAuth = translations[lang].auth.verify;
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const otpRefs = [useRef(), useRef(), useRef(), useRef(), useRef(), useRef()];
   const navigate = useNavigate();
@@ -60,10 +65,12 @@ const VerifyOTPPage = () => {
       if (response.ok) {
         Swal.fire({
           icon: 'success',
-          title: 'OTP Verified',
-          text: 'You can now reset your password.',
+          title: lang === 'EN' ? 'OTP Verified' : 'OTP Terverifikasi',
+          text: lang === 'EN' ? 'You can now reset your password.' : 'Anda sekarang dapat mengatur ulang kata sandi Anda.',
           timer: 1500,
-          showConfirmButton: false
+          showConfirmButton: false,
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
         navigate('/reset-password', { state: { email, otp: otpValue } });
       } else {
@@ -71,14 +78,18 @@ const VerifyOTPPage = () => {
           icon: 'error',
           title: 'Verification Failed',
           text: data.error || 'Invalid or expired OTP.',
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
       }
     } catch (error) {
       Swal.fire({
         icon: 'error',
-        title: 'Connection Error',
-        text: 'Could not connect to the server.',
-      });
+          title: 'Connection Error',
+          text: 'Could not connect to the server.',
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
+        });
     } finally {
       setLoading(false);
     }
@@ -96,8 +107,8 @@ const VerifyOTPPage = () => {
           <div className="icon-wrapper">
             <KeyRound size={24} />
           </div>
-          <h2>Verify OTP</h2>
-          <p className="subtitle">Enter the 6-digit code we sent to<br /><strong>{email || 'your email'}</strong></p>
+          <h2>{tAuth.title}</h2>
+          <p className="subtitle">{tAuth.subtitle_pre}<br /><strong>{email || 'your email'}</strong></p>
 
           <form onSubmit={handleVerifyOTP}>
             <div className="otp-container">
@@ -117,17 +128,17 @@ const VerifyOTPPage = () => {
             </div>
 
             <button type="submit" className="btn-verify" disabled={otp.join('').length < 6 || loading}>
-              {loading ? 'Verifying...' : 'Verify Code'}
+              {loading ? (lang === 'EN' ? 'Verifying...' : 'Memverifikasi...') : tAuth.verify_code}
             </button>
           </form>
           <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', color: '#6c757d' }}>
-            Didn't receive code? <span style={{ color: '#007bff', cursor: 'pointer', fontWeight: '600' }} onClick={() => alert('OTP Resent!')}>Resend</span>
+            {tAuth.resend_prompt} <span style={{ color: '#007bff', cursor: 'pointer', fontWeight: '600' }} onClick={() => alert(lang === 'EN' ? 'OTP Resent!' : 'OTP Dikirim Ulang!')}>{tAuth.resend_action}</span>
           </div>
         </motion.div>
 
         <div className="verify-footer">
           <Link to="/login" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <ArrowLeft size={16} /> Back to Sign In
+            <ArrowLeft size={16} /> {tAuth.back_to_login}
           </Link>
         </div>
       </motion.div>

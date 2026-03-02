@@ -1,33 +1,107 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, Menu, X } from 'lucide-react';
+import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, Menu, X, Sun, Moon, Shield, User } from 'lucide-react';
 import { getUser, removeToken } from '../services/api';
+import translations, { getLanguage, setLanguage } from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import './MainLayout.css';
+ 
+const getInitials = (name) =>
+  (name || '').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
 
+/* ── Language Switcher ── */
+const LangSwitcher = () => {
+  const [lang, setLang] = useState(getLanguage());
+
+  const handleToggle = () => {
+    const newLang = lang === 'EN' ? 'ID' : 'EN';
+    setLang(newLang);
+    setLanguage(newLang);
+  };
+
+  return (
+    <div className="switcher-row">
+      <span className="switcher-label">
+        <span className="switcher-icon-flag">{lang === 'EN' ? '🇬🇧' : '🇮🇩'}</span>
+        {lang === 'EN' ? 'Language' : 'Bahasa'}
+      </span>
+      <button
+        className={`toggle-pill ${lang === 'ID' ? 'pill-right' : 'pill-left'}`}
+        onClick={handleToggle}
+        aria-label="Toggle language"
+      >
+        <span className="pill-knob" />
+        <span className="pill-text-left">EN</span>
+        <span className="pill-text-right">ID</span>
+      </button>
+    </div>
+  );
+};
+
+/* ── Dark Mode Switcher ── */
+const ThemeSwitcher = () => {
+  const { isDarkMode, toggleTheme } = useTheme();
+  const [lang, setLangState] = useState(getLanguage());
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = translations[lang];
+
+  return (
+    <div className="switcher-row">
+      <span className="switcher-label">
+        {isDarkMode ? <Moon size={14} /> : <Sun size={14} />}
+        {t.theme}
+      </span>
+      <button
+        className={`toggle-pill ${isDarkMode ? 'pill-right' : 'pill-left'}`}
+        onClick={toggleTheme}
+        aria-label="Toggle dark mode"
+      >
+        <span className="pill-knob" />
+        <Sun size={11} className="pill-icon-left" />
+        <Moon size={11} className="pill-icon-right" />
+      </button>
+    </div>
+  );
+};
+
+/* ── Sidebar ── */
 const Sidebar = ({ isOpen, onClose }) => {
   const user = getUser();
   const role = user?.role?.toLowerCase() || 'cashier';
+  const [lang, setLangState] = useState(getLanguage());
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = translations[lang];
 
   const allItems = [
-    { name: 'Dashboard', icon: <LayoutGrid size={20} />, path: '/dashboard', roles: ['admin', 'cashier'] },
-    { name: 'Transaction', icon: <FileText size={20} />, path: '/transaction', roles: ['admin', 'cashier'] },
-    { name: 'Report', icon: <BarChart2 size={20} />, path: '/report', roles: ['admin'] },
-    { name: 'Inventory', icon: <Box size={20} />, path: '/inventory', roles: ['admin'] },
-    { name: 'User Management', icon: <Users size={20} />, path: '/user-management', roles: ['admin'] },
+    { name: t.dashboard.dashboard,       icon: <LayoutGrid size={20} />, path: '/dashboard',      roles: ['admin', 'cashier'] },
+    { name: t.transaction.transaction,     icon: <FileText size={20} />,   path: '/transaction',     roles: ['admin', 'cashier'] },
+    { name: t.report.report,          icon: <BarChart2 size={20} />,  path: '/report',          roles: ['admin'] },
+    { name: t.inventory.inventory,       icon: <Box size={20} />,        path: '/inventory',       roles: ['admin'] },
+    { name: t.user_mgmt.user_management, icon: <Users size={20} />,      path: '/user-management', roles: ['admin'] },
   ];
 
   const navItems = allItems.filter(item => item.roles.includes(role));
 
   return (
     <>
-      {/* Backdrop overlay for mobile/tablet */}
       <div
         className={`sidebar-overlay ${isOpen ? 'overlay-visible' : ''}`}
         onClick={onClose}
       />
 
       <aside className={`sidebar ${isOpen ? 'sidebar-open' : ''}`}>
-        {/* Close button — only visible on mobile/tablet */}
         <button className="sidebar-close-btn" onClick={onClose} aria-label="Close menu">
           <X size={16} />
         </button>
@@ -38,7 +112,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           </div>
           <div className="brand-text">
             <h3>POS Antigravity</h3>
-            <p>v1.0 Enterprise</p>
+            <p>{t.dashboard.v1_enterprise}</p>
           </div>
         </div>
 
@@ -48,27 +122,82 @@ const Sidebar = ({ isOpen, onClose }) => {
               key={index}
               to={item.path}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-              onClick={onClose} // close sidebar on nav on mobile
+              onClick={onClose}
             >
               {item.icon}
               <span>{item.name}</span>
             </NavLink>
           ))}
         </nav>
+
+        {/* ── Bottom switchers ── */}
+        <div className="sidebar-bottom">
+          <div className="switcher-divider" />
+          <LangSwitcher />
+          <ThemeSwitcher />
+        </div>
       </aside>
     </>
   );
 };
 
+/* ── Header ── */
 const Header = ({ onHamburgerClick }) => {
+  const { isDarkMode } = useTheme();
   const [open, setOpen] = useState(false);
+  const [lang, setLangState] = useState(getLanguage());
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = translations[lang];
   const popupRef = useRef(null);
   const navigate = useNavigate();
   const user = getUser();
 
   const userName = user?.user_name || 'User';
-  const roleName = user?.role === 'admin' ? 'Administrator' : 'Cashier';
-  const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=fce8d5&color=d68c45&bold=true`;
+  
+  const ROLE_STYLE = isDarkMode ? {
+    admin:   { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171', icon: <Shield size={11} /> },
+    cashier: { bg: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', icon: <User size={11} /> },
+  } : {
+    admin:   { bg: '#fef2f2', color: '#b91c1c', icon: <Shield size={11} /> },
+    cashier: { bg: '#f0fdf4', color: '#15803d', icon: <User size={11} /> },
+  };
+
+  const currentRole = user?.role?.toLowerCase() || 'cashier';
+  const roleStyle = ROLE_STYLE[currentRole] || ROLE_STYLE.cashier;
+  const roleLabel = currentRole === 'admin' 
+    ? (t.user_mgmt?.roles?.admin || 'Administrator') 
+    : (t.user_mgmt?.roles?.cashier || 'Cashier');
+  
+  const AVATAR_COLORS = isDarkMode ? [
+    { bg: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' },
+    { bg: 'rgba(16, 185, 129, 0.2)', color: '#34d399' },
+    { bg: 'rgba(236, 72, 153, 0.2)', color: '#f472b6' },
+    { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' },
+    { bg: 'rgba(139, 92, 246, 0.2)', color: '#a78bfa' },
+    { bg: 'rgba(249, 115, 22, 0.2)', color: '#fb923c' },
+  ] : [
+    { bg: '#dbeafe', color: '#1d4ed8' },
+    { bg: '#dcfce7', color: '#15803d' },
+    { bg: '#fce7f3', color: '#be185d' },
+    { bg: '#fef3c7', color: '#b45309' },
+    { bg: '#ede9fe', color: '#6d28d9' },
+    { bg: '#ffedd5', color: '#c2410c' },
+  ];
+
+  const getAvatarColor = (name) => {
+    let hash = 0;
+    const s = name || '';
+    for (let i = 0; i < s.length; i++) hash += s.charCodeAt(i);
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  };
+
+  const avatarColor = getAvatarColor(userName);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -89,25 +218,31 @@ const Header = ({ onHamburgerClick }) => {
 
   return (
     <header className="header">
-      {/* Hamburger — shown on tablet/mobile */}
       <button className="hamburger-btn" onClick={onHamburgerClick} aria-label="Open menu">
         <Menu size={22} />
       </button>
 
       <div className="header-spacer" />
 
-      {/* User profile — always visible */}
       <div className="user-profile" ref={popupRef}>
-        <div
-          className="user-trigger"
-          onClick={() => setOpen(prev => !prev)}
-        >
+        <div className="user-trigger" onClick={() => setOpen(prev => !prev)}>
           <div className="user-info">
             <span className="user-name">{userName}</span>
-            <span className="user-role">{roleName}</span>
+            <span 
+              className="role-badge-header" 
+              style={{ background: roleStyle.bg, color: roleStyle.color }}
+            >
+              {roleStyle.icon}
+              {roleLabel}
+            </span>
           </div>
           <div className={`user-avatar ${open ? 'avatar-active' : ''}`}>
-            <img src={avatarUrl} alt="Avatar" />
+            <div 
+              className="user-avatar-initials avatar-mini"
+              style={{ background: avatarColor.bg, color: avatarColor.color }}
+            >
+              {getInitials(userName)}
+            </div>
           </div>
         </div>
 
@@ -115,11 +250,22 @@ const Header = ({ onHamburgerClick }) => {
           <div className="user-popup">
             <div className="popup-user-row">
               <div className="popup-avatar">
-                <img src={avatarUrl} alt="Avatar" />
+                <div 
+                  className="user-avatar-initials"
+                  style={{ background: avatarColor.bg, color: avatarColor.color }}
+                >
+                  {getInitials(userName)}
+                </div>
               </div>
               <div>
                 <span className="popup-name">{userName}</span>
-                <span className="popup-role">{roleName}</span>
+                <span 
+                  className="role-badge-header popup-badge-adjust" 
+                  style={{ background: roleStyle.bg, color: roleStyle.color }}
+                >
+                  {roleStyle.icon}
+                  {roleLabel}
+                </span>
               </div>
             </div>
 
@@ -136,16 +282,13 @@ const Header = ({ onHamburgerClick }) => {
   );
 };
 
+/* ── Main Layout ── */
 const MainLayout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
 
-  // Close sidebar on route change
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [location.pathname]);
+  useEffect(() => { setSidebarOpen(false); }, [location.pathname]);
 
-  // Prevent body scroll when sidebar is open on mobile
   useEffect(() => {
     if (sidebarOpen) {
       document.body.style.overflow = 'hidden';

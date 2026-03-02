@@ -11,10 +11,14 @@ import InventoryPage from './pages/InventoryPage';
 import UserManagementPage from './pages/UserManagementPage';
 import ProtectedRoute from './components/ProtectedRoute';
 
+import { ThemeProvider } from './utils/ThemeContext';
+
 function App() {
   return (
-    <Router>
-      <Routes>
+    <ThemeProvider>
+      <Router>
+        <Routes>
+
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-otp" element={<VerifyOTPPage />} />
@@ -64,7 +68,8 @@ function App() {
         
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
-    </Router>
+      </Router>
+    </ThemeProvider>
   );
 }
 

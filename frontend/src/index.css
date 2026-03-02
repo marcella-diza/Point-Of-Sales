@@ -17,6 +17,27 @@
   --warning: #ffc107;
   --danger: #dc3545;
   --radius: 12px;
+  --tooltip-bg: #1a1a1a;
+  --tooltip-text: #ffffff;
+  --hover-bg: #f8f9fa;
+}
+
+body.dark-mode {
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --bg-auth: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  --bg-main: #0f172a;
+  --sidebar-bg: #1e293b;
+  --text-primary: #ffffff;
+  --text-secondary: #8a92a6;
+  --border-color: #334155;
+  --card-bg: #1e293b;
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --input-bg: #0f172a;
+  --input-border: #334155;
+  --tooltip-bg: #1e293b;
+  --tooltip-text: #ffffff;
+  --hover-bg: #2d3748;
 }
 
 * {

@@ -26,11 +26,11 @@ func TransactionSeeder() {
 
 	// 🔥 Range baru
 	startDate := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
-	endDate := time.Date(2026, 2, 25, 0, 0, 0, 0, time.UTC)
+	endDate := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 
-	// 🔥 Generate 1500 random datetime
+	// 🔥 Generate 2000 random datetime
 	var dates []time.Time
-	for i := 0; i < 1500; i++ {
+	for i := 0; i < 2000; i++ {
 		dates = append(dates, randomDateTime(startDate, endDate))
 	}
 
@@ -39,7 +39,7 @@ func TransactionSeeder() {
 		return dates[i].Before(dates[j])
 	})
 
-	for i := 1; i <= 1500; i++ {
+	for i := 1; i <= 2000; i++ {
 
 		invoice := fmt.Sprintf("ORD-%d", i)
 

@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Lock, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Lock, ArrowLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Swal from 'sweetalert2';
+import translations from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import './ResetPasswordPage.css';
 
 const ResetPasswordPage = () => {
+  const { isDarkMode } = useTheme();
+  const lang = localStorage.getItem('app_lang') || 'EN';
+  const tAuth = translations[lang].auth.reset;
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -23,7 +30,9 @@ const ResetPasswordPage = () => {
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: 'Session expired. Please start over.',
+          text: lang === 'EN' ? 'Session expired. Please start over.' : 'Sesi berakhir. Silakan mulai dari awal.',
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
         navigate('/forgot-password');
         return;
@@ -44,15 +53,19 @@ const ResetPasswordPage = () => {
           Swal.fire({
             icon: 'success',
             title: 'Success!',
-            text: 'Your password has been reset.',
+            text: lang === 'EN' ? 'Your password has been reset.' : 'Kata sandi Anda telah diatur ulang.',
             timer: 2000,
-            showConfirmButton: false
+            showConfirmButton: false,
+            background: isDarkMode ? 'var(--card-bg)' : '#fff',
+            color: isDarkMode ? '#fff' : '#545454',
           });
         } else {
           Swal.fire({
             icon: 'error',
             title: 'Error',
             text: data.error || 'Failed to reset password.',
+            background: isDarkMode ? 'var(--card-bg)' : '#fff',
+            color: isDarkMode ? '#fff' : '#545454',
           });
         }
       } catch (error) {
@@ -60,6 +73,8 @@ const ResetPasswordPage = () => {
           icon: 'error',
           title: 'Connection Error',
           text: 'Could not connect to the server.',
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
       } finally {
         setLoading(false);
@@ -80,42 +95,58 @@ const ResetPasswordPage = () => {
             <div className="icon-wrapper">
               <Lock size={24} />
             </div>
-            <h2>Reset Password</h2>
-            <p className="subtitle">Please enter your new password below.</p>
+            <h2>{tAuth.title}</h2>
+            <p className="subtitle">{tAuth.subtitle}</p>
 
             <form onSubmit={handleResetPassword}>
               <div className="form-group" style={{ marginBottom: '15px' }}>
-                <label>New Password</label>
+                <label>{tAuth.new_password}</label>
                 <div className="input-wrapper">
                   <Lock size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
                   <input
-                    type="password"
-                    placeholder="Enter new password"
+                    type={showNewPassword ? "text" : "password"}
+                    placeholder={tAuth.new_password_placeholder}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
-                    style={{ paddingLeft: '40px' }}
+                    style={{ paddingLeft: '40px', paddingRight: '40px' }}
                   />
+                  <button
+                    type="button"
+                    className="toggle-password"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    style={{ position: 'absolute', right: '12px', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#6c757d' }}
+                  >
+                    {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
                 </div>
               </div>
 
               <div className="form-group" style={{ marginBottom: '25px' }}>
-                <label>Confirm Password</label>
+                <label>{tAuth.confirm_password}</label>
                 <div className="input-wrapper">
                   <Lock size={18} style={{ position: 'absolute', left: '14px', color: '#6c757d' }} />
                   <input
-                    type="password"
-                    placeholder="Confirm new password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    placeholder={tAuth.confirm_password_placeholder}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    style={{ paddingLeft: '40px' }}
+                    style={{ paddingLeft: '40px', paddingRight: '40px' }}
                   />
+                  <button
+                    type="button"
+                    className="toggle-password"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={{ position: 'absolute', right: '12px', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#6c757d' }}
+                  >
+                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
                 </div>
               </div>
 
               <button type="submit" className="btn-reset" disabled={!newPassword || newPassword !== confirmPassword || loading}>
-                {loading ? 'Updating...' : 'Update Password'}
+                {loading ? (lang === 'EN' ? 'Updating...' : 'Memperbarui...') : tAuth.update_password}
               </button>
             </form>
           </motion.div>
@@ -124,10 +155,10 @@ const ResetPasswordPage = () => {
             <div className="icon-wrapper success">
               <CheckCircle2 size={28} />
             </div>
-            <h2>Password Reset!</h2>
-            <p className="subtitle">Your password has been successfully reset. You can now log in with your new password.</p>
+            <h2>{tAuth.success_title}</h2>
+            <p className="subtitle">{tAuth.success_subtitle}</p>
             <Link to="/login" className="btn-reset" style={{ textDecoration: 'none', display: 'flex', justifyContent: 'center' }}>
-              Continue to Login
+              {tAuth.continue_to_login}
             </Link>
           </motion.div>
         )}
@@ -135,7 +166,7 @@ const ResetPasswordPage = () => {
         {!success && (
           <div className="reset-footer">
             <Link to="/login" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <ArrowLeft size={16} /> Back to Sign In
+              <ArrowLeft size={16} /> {tAuth.back_to_login}
             </Link>
           </div>
         )}

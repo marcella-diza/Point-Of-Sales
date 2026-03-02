@@ -4,6 +4,8 @@ import MainLayout from '../layouts/MainLayout';
 import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Loader2, AlertCircle, Package, Tag, Hash, BadgeDollarSign } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getProducts, createProduct, updateProduct, deleteProduct, IMAGE_BASE_URL } from '../services/api';
+import translations, { getLanguage } from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import Swal from 'sweetalert2';
 import './InventoryPage.css';
 
@@ -36,7 +38,7 @@ const getImageUrl = (path) => {
 };
 
 /* ── Modal ── */
-const ProductModal = ({ isOpen, onClose, onSave, product }) => {
+const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
   const [formData, setFormData] = useState(
     product || { name: '', category: 'Foods', stock: 0, price: 0, image: null, file: null }
   );
@@ -85,17 +87,17 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="modal-content"
+        className="inventory-modal"
       >
-        <div className="modal-header">
-          <h3>{product ? 'Edit Product' : 'Add New Product'}</h3>
+        <div className="inventory-modal-header">
+          <h3>{product ? t.inventory.edit_product : t.inventory.add_new_product}</h3>
           <button className="icon-btn" onClick={onClose}><X size={20} /></button>
         </div>
 
-        <div className="modal-body">
-          <form className="modal-form">
+        <div className="inventory-modal-body">
+          <form className="inventory-modal-form">
             <div className="input-group">
-              <label>Product Image</label>
+              <label>{t.inventory.product_image}</label>
               <div
                 className={`image-upload-area ${preview ? 'has-preview' : ''}`}
                 onClick={() => !preview && fileInputRef.current?.click()}
@@ -108,17 +110,17 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
                       className="image-remove-btn"
                       onClick={(e) => { e.stopPropagation(); handleRemoveImage(); }}
                     >
-                      <X size={14} /> Remove
+                      <X size={14} /> {t.lang === 'EN' ? 'Remove' : 'Hapus'}
                     </button>
                   </>
                 ) : (
-                  <div className="image-upload-placeholder">
-                    <div className="upload-icon-wrap">
-                      <Upload size={22} color="#007bff" />
+                    <div className="image-upload-placeholder">
+                      <div className="upload-icon-wrap">
+                        <Upload size={22} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
+                      </div>
+                      <span className="upload-main-text">{t.inventory.click_to_upload}</span>
+                      <span className="upload-sub-text">PNG, JPG, WEBP max 10MB</span>
                     </div>
-                    <span className="upload-main-text">Click to upload image</span>
-                    <span className="upload-sub-text">PNG, JPG, WEBP max 10MB</span>
-                  </div>
                 )}
               </div>
               <input
@@ -131,7 +133,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
             </div>
 
             <div className="input-group">
-              <label>Product Name</label>
+              <label>{t.inventory.product_name_label}</label>
               <div className="input-with-icon">
                 <Package size={18} className="input-icon" />
                 <input
@@ -144,7 +146,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
             </div>
 
             <div className="input-group">
-              <label>Category</label>
+              <label>{t.inventory.category_label}</label>
               <div className="input-with-icon">
                 <Tag size={18} className="input-icon" />
                 <select
@@ -152,7 +154,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
                   onChange={e => setFormData({ ...formData, category: e.target.value })}
                 >
                   {categories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
+                    <option key={cat} value={cat}>{t.inventory.categories[cat.toLowerCase()] || cat}</option>
                   ))}
                 </select>
               </div>
@@ -160,7 +162,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div className="input-group">
-                <label>Stock</label>
+                <label>{t.inventory.stock_label}</label>
                 <div className="input-with-icon">
                   <Hash size={18} className="input-icon" />
                   <input
@@ -176,7 +178,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
                 </div>
               </div>
               <div className="input-group">
-                <label>Price (Rp)</label>
+                <label>{t.inventory.price_label}</label>
                 <div className="input-with-icon">
                   <BadgeDollarSign size={18} className="input-icon" />
                   <input
@@ -200,13 +202,13 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
           </form>
         </div>
 
-        <div className="modal-footer">
+        <div className="inventory-modal-footer">
           <button 
             className={`btn-add btn-full ${!isFormValid ? 'btn-disabled' : ''}`} 
             onClick={() => isFormValid && onSave(formData)}
             disabled={!isFormValid}
           >
-            {product ? 'Update Product' : 'Add Product'}
+            {product ? t.inventory.edit_product : t.inventory.add_new_product}
           </button>
         </div>
       </motion.div>
@@ -216,6 +218,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product }) => {
 
 /* ── Page ── */
 const InventoryPage = () => {
+  const { isDarkMode } = useTheme();
   const [inventory, setInventory]               = useState([]);
   const [loading, setLoading]                   = useState(true);
   const [actionLoading, setActionLoading]       = useState(false);
@@ -225,6 +228,15 @@ const InventoryPage = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchTerm, setSearchTerm]             = useState('');
   const [currentPage, setCurrentPage]           = useState(1);
+  const [lang, setLangState] = useState(getLanguage());
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = { ...translations[lang], lang };
 
   useEffect(() => {
     fetchInventory();
@@ -242,7 +254,7 @@ const InventoryPage = () => {
       setInventory(mapped);
       setError(null);
     } catch (err) {
-      setError('Failed to load inventory. Please try again.');
+      setError(t.lang === 'EN' ? 'Failed to load inventory. Please try again.' : 'Gagal memuat inventaris. Silakan coba lagi.');
     } finally {
       setLoading(false);
     }
@@ -295,11 +307,14 @@ const InventoryPage = () => {
 
       Swal.fire({
         icon: 'success',
-        title: 'Success!',
-        text: `Product has been ${editingProduct ? 'updated' : 'created'} successfully.`,
+        title: t.lang === 'EN' ? 'Success!' : 'Berhasil!',
+        text: t.lang === 'EN' 
+          ? `Product has been ${editingProduct ? 'updated' : 'created'} successfully.`
+          : `Produk telah ${editingProduct ? 'diperbarui' : 'dibuat'} dengan sukses.`,
         showConfirmButton: false,
         timer: 1500,
-        background: '#fff',
+        background: isDarkMode ? 'var(--card-bg)' : '#fff',
+        color: isDarkMode ? '#fff' : '#545454',
         iconColor: '#22c55e',
       });
     } catch (err) {
@@ -316,13 +331,15 @@ const InventoryPage = () => {
 
   const handleDelete = async (id) => {
     const result = await Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this!",
+      title: t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
+      text: t.lang === 'EN' ? "You won't be able to revert this!" : "Anda tidak akan dapat mengembalikan ini!",
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',
       cancelButtonColor: '#6c757d',
-      confirmButtonText: 'Yes, delete it!'
+      confirmButtonText: t.lang === 'EN' ? 'Yes, delete it!' : 'Ya, hapus!',
+      background: isDarkMode ? 'var(--card-bg)' : '#fff',
+      color: isDarkMode ? '#fff' : '#545454',
     });
 
     if (result.isConfirmed) {
@@ -333,17 +350,21 @@ const InventoryPage = () => {
         
         Swal.fire({
           icon: 'success',
-          title: 'Deleted!',
-          text: 'Product has been deleted.',
+          title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
+          text: t.lang === 'EN' ? 'Product has been deleted.' : 'Produk telah dihapus.',
           showConfirmButton: false,
-          timer: 1500
+          timer: 1500,
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
       } catch (err) {
         Swal.fire({
           icon: 'error',
           title: 'Error!',
           text: err.message || 'Failed to delete product',
-          confirmButtonColor: '#007bff'
+          confirmButtonColor: '#007bff',
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
       } finally {
         setActionLoading(false);
@@ -352,8 +373,8 @@ const InventoryPage = () => {
   };
 
   const getStockStatus = (stock) => {
-    if (stock === 0) return { color: '#dc2626', label: 'OUT OF STOCK', tag: 'tag-out' };
-    if (stock <= 10)  return { color: '#f97316', label: 'LOW STOCK',    tag: 'tag-low' };
+    if (stock === 0) return { color: '#dc2626', label: t.inventory.out_of_stock, tag: 'tag-out' };
+    if (stock <= 10)  return { color: '#f97316', label: t.inventory.low_stock,    tag: 'tag-low' };
     return { color: '#22c55e', label: '', tag: '' };
   };
 
@@ -363,8 +384,8 @@ const InventoryPage = () => {
 
         <div className="inventory-header">
           <div className="inventory-title">
-            <h2>Inventory &amp; Stock List</h2>
-            <span className="badge-stock">STOCK CONTROL</span>
+            <h2>{t.inventory.inventory_stock_list}</h2>
+            <span className="badge-stock">{t.inventory.stock_control}</span>
           </div>
         </div>
 
@@ -373,7 +394,7 @@ const InventoryPage = () => {
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder="Search by product name..."
+              placeholder={t.inventory.search_placeholder + "..."}
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
             />
@@ -384,16 +405,16 @@ const InventoryPage = () => {
               value={selectedCategory}
               onChange={(e) => handleCategoryChange(e.target.value)}
             >
-              <option value="All">All Categories</option>
+              <option value="All">{t.inventory.categories.all}</option>
               {categories.map(cat => (
-                <option key={cat} value={cat}>{cat}</option>
+                <option key={cat} value={cat}>{t.inventory.categories[cat.toLowerCase()] || cat}</option>
               ))}
             </select>
             <ChevronDown size={15} className="select-chevron" />
           </div>
 
           <button className="btn-add" onClick={handleAdd}>
-            <Plus size={18} /> Add New Product
+            <Plus size={18} /> {t.inventory.add_new_product}
           </button>
         </div>
 
@@ -402,13 +423,13 @@ const InventoryPage = () => {
           {loading ? (
             <div className="table-loading-state">
               <Loader2 className="spinner" size={40} />
-              <p>Loading inventory...</p>
+              <p>{t.lang === 'EN' ? 'Loading inventory...' : 'Memuat inventaris...'}</p>
             </div>
           ) : error ? (
             <div className="table-error-state">
               <AlertCircle size={40} color="#dc2626" />
               <p>{error}</p>
-              <button className="btn-retry" onClick={fetchInventory}>Retry</button>
+              <button className="btn-retry" onClick={fetchInventory}>{t.lang === 'EN' ? 'Retry' : 'Coba Lagi'}</button>
             </div>
           ) : (
             /* ── Scroll wrapper (same pattern as ReportPage) ── */
@@ -417,18 +438,18 @@ const InventoryPage = () => {
                 <thead>
                   <tr>
                     <th className="col-no">No</th>
-                    <th className="col-name">Product Name</th>
-                    <th className="col-category">Category</th>
-                    <th className="col-stock">Current Stock</th>
-                    <th className="col-price">Price</th>
-                    <th className="col-date">Last Updated</th>
-                    <th className="col-actions">Actions</th>
+                    <th className="col-name">{t.inventory.table.product_name}</th>
+                    <th className="col-category">{t.inventory.table.category}</th>
+                    <th className="col-stock">{t.inventory.table.current_stock}</th>
+                    <th className="col-price">{t.inventory.table.price}</th>
+                    <th className="col-date">{t.inventory.table.last_updated}</th>
+                    <th className="col-actions">{t.inventory.table.actions}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pageRows.length === 0 ? (
                     <tr>
-                      <td colSpan="7" className="td-empty">No products found.</td>
+                      <td colSpan="7" className="td-empty">{t.lang === 'EN' ? 'No products found.' : 'Produk tidak ditemukan.'}</td>
                     </tr>
                   ) : (
                     pageRows.map((item, index) => {
@@ -452,14 +473,14 @@ const InventoryPage = () => {
 
                           <td className="col-category">
                             <span className={`category-badge cat-${item.category.toLowerCase()}`}>
-                              {item.category}
+                              {t.inventory.categories[item.category.toLowerCase()] || item.category}
                             </span>
                           </td>
 
                           <td className="col-stock">
                             <div className="stock-status">
                               <div className="status-dot" style={{ backgroundColor: status.color }} />
-                              <span className="stock-units">{item.stock} portion</span>
+                              <span className="stock-units">{item.stock} {t.inventory.portion}</span>
                               {status.label && (
                                 <span className={`stock-tag ${status.tag}`}>{status.label}</span>
                               )}
@@ -522,7 +543,7 @@ const InventoryPage = () => {
 
           <div className="pagination">
             <div className="pagination-info">
-              Showing {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, filtered.length)} of {filtered.length} products
+              {t.lang === 'EN' ? 'Showing' : 'Menampilkan'} {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, filtered.length)} {t.general.of} {filtered.length} {t.lang === 'EN' ? 'products' : 'produk'}
             </div>
             <div className="pagination-btns">
               <button
@@ -568,6 +589,8 @@ const InventoryPage = () => {
         onClose={() => setIsModalOpen(false)}
         onSave={handleSave}
         product={editingProduct}
+        t={t}
+        isDarkMode={isDarkMode}
       />
     </MainLayout>
   );

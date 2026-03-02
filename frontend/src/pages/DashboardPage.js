@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { getDashboardData } from '../services/api';
+import translations, { getLanguage } from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import './DashboardPage.css';
 
 const formatRupiah = (val) => 'Rp ' + Math.floor(val || 0).toLocaleString('id-ID');
@@ -23,20 +25,6 @@ const toTitleCase = (str) => {
 const getInitials = (name) =>
   (name || 'A').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
 
-const AVATAR_COLORS = [
-  { bg: '#dbeafe', color: '#2563eb' },
-  { bg: '#dcfce7', color: '#16a34a' },
-  { bg: '#fce7f3', color: '#db2777' },
-  { bg: '#fef3c7', color: '#d97706' },
-  { bg: '#ede9fe', color: '#7c3aed' },
-];
-
-const getAvatarColor = (name) => {
-  let hash = 0;
-  for (let i = 0; i < (name || '').length; i++) hash += name.charCodeAt(i);
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-};
-
 const METHOD_STYLE = {
   qris: { background: '#eef2ff', color: '#6366f1' },
   cash: { background: '#f1f5f9', color: '#64748b' },
@@ -45,7 +33,7 @@ const METHOD_STYLE = {
 const StatCard = ({ label, value, trend, icon, iconBg, trendUp, info, needsAction }) => (
   <div className="card stat-card">
     {needsAction && (
-      <span className="needs-action">Needs Action</span>
+      <span className="needs-action">{needsAction}</span>
     )}
     <div className="stat-icon-wrapper" style={{ backgroundColor: iconBg }}>
       {icon}
@@ -65,6 +53,7 @@ const StatCard = ({ label, value, trend, icon, iconBg, trendUp, info, needsActio
 );
 
 const DashboardPage = () => {
+  const { isDarkMode } = useTheme();
   const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +62,38 @@ const DashboardPage = () => {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [hasAutoSet, setHasAutoSet] = useState(false);
+  const [lang, setLangState] = useState(getLanguage());
+
+  const AVATAR_COLORS = isDarkMode ? [
+    { bg: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' },
+    { bg: 'rgba(16, 185, 129, 0.2)', color: '#34d399' },
+    { bg: 'rgba(236, 72, 153, 0.2)', color: '#f472b6' },
+    { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' },
+    { bg: 'rgba(139, 92, 246, 0.2)', color: '#a78bfa' },
+    { bg: 'rgba(249, 115, 22, 0.2)', color: '#fb923c' },
+  ] : [
+    { bg: '#dbeafe', color: '#1d4ed8' },
+    { bg: '#dcfce7', color: '#15803d' },
+    { bg: '#fce7f3', color: '#be185d' },
+    { bg: '#fef3c7', color: '#b45309' },
+    { bg: '#ede9fe', color: '#6d28d9' },
+    { bg: '#ffedd5', color: '#c2410c' },
+  ];
+
+  const getAvatarColor = (name) => {
+    let hash = 0;
+    const s = name || '';
+    for (let i = 0; i < s.length; i++) hash += s.charCodeAt(i);
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  };
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = translations[lang];
 
   useEffect(() => {
     fetchDashboard(selectedMonth, selectedYear);
@@ -99,7 +120,32 @@ const DashboardPage = () => {
     }
   };
 
-  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const monthNames = [
+    t.dashboard.months.january, t.dashboard.months.february, t.dashboard.months.march,
+    t.dashboard.months.april, t.dashboard.months.may, t.dashboard.months.june,
+    t.dashboard.months.july, t.dashboard.months.august, t.dashboard.months.september,
+    t.dashboard.months.october, t.dashboard.months.november, t.dashboard.months.december
+  ];
+
+    const SHORT_TO_TRANSLATED = {
+    'JAN': t.dashboard.months_short.jan,
+    'FEB': t.dashboard.months_short.feb,
+    'MAR': t.dashboard.months_short.mar,
+    'APR': t.dashboard.months_short.apr,
+    'MAY': t.dashboard.months_short.may,
+    'JUN': t.dashboard.months_short.jun,
+    'JUL': t.dashboard.months_short.jul,
+    'AUG': t.dashboard.months_short.aug,
+    'SEP': t.dashboard.months_short.sep,
+    'OCT': t.dashboard.months_short.oct,
+    'NOV': t.dashboard.months_short.nov,
+    'DEC': t.dashboard.months_short.dec,
+  };
+
+    const translatedChartData = (dashboardData?.monthly_chart || []).map(item => ({
+    ...item,
+    name: SHORT_TO_TRANSLATED[item.name] || item.name,
+  }));
 
   const stats = dashboardData?.summary || {
     total_revenue: 0,
@@ -111,7 +157,17 @@ const DashboardPage = () => {
   const chartData = dashboardData?.monthly_chart || [];
   const recentOrders = dashboardData?.recent_orders || [];
   const availableYears = dashboardData?.available_years || [new Date().getFullYear()];
-  const availableMonthNumbers = dashboardData?.available_months || [];
+  
+  // Logic to ensure current month is always available
+  const now = new Date();
+  const currentMonthNum = now.getMonth() + 1;
+  const currentYearNum = now.getFullYear();
+  let availableMonthNumbers = [...(dashboardData?.available_months || [])];
+  
+  if (selectedYear === currentYearNum && !availableMonthNumbers.includes(currentMonthNum)) {
+    availableMonthNumbers.push(currentMonthNum);
+    availableMonthNumbers.sort((a, b) => a - b);
+  }
 
   const handleYearChange = (year) => {
     setSelectedYear(Number(year));
@@ -124,40 +180,40 @@ const DashboardPage = () => {
 
         {/* ── Page Header ── */}
         <div className="dashboard-header">
-          <h2>Dashboard</h2>
-          <span className="badge-dashboard">OVERVIEW</span>
+          <h2>{t.dashboard.dashboard}</h2>
+          <span className="badge-dashboard">{t.dashboard.overview}</span>
         </div>
 
         {/* ── Stat Cards ── */}
         <div className="stats-grid">
           <StatCard
-            label="Total Revenue"
+            label={t.dashboard.total_revenue}
             value={formatRupiah(stats.total_revenue)}
-            info={`${formatRupiah(stats.total_revenue / (stats.total_transactions || 1))} Average`}
-            icon={<CreditCard size={22} color="#007bff" />}
-            iconBg="#eef6ff"
+            info={`${formatRupiah(stats.total_revenue / (stats.total_transactions || 1))} ${t.dashboard.average}`}
+            icon={<CreditCard size={22} color="var(--primary)" />}
+            iconBg={isDarkMode ? 'rgba(59, 130, 246, 0.1)' : '#eef6ff'}
           />
           <StatCard
-            label="Total Transactions"
+            label={t.dashboard.total_transactions}
             value={stats.total_transactions}
-            info="Transactions this month"
-            icon={<ShoppingBag size={22} color="#9333ea" />}
-            iconBg="#f5f3ff"
+            info={t.dashboard.transactions_this_month}
+            icon={<ShoppingBag size={22} color={isDarkMode ? '#a855f7' : '#9333ea'} />}
+            iconBg={isDarkMode ? 'rgba(168, 85, 247, 0.1)' : '#f5f3ff'}
           />
           <StatCard
-            label="Total Products"
+            label={t.dashboard.total_products}
             value={stats.total_products}
-            info="Active in inventory"
-            icon={<ClipboardList size={22} color="#ea580c" />}
-            iconBg="#fff7ed"
+            info={t.dashboard.active_in_inventory}
+            icon={<ClipboardList size={22} color={isDarkMode ? '#fb923c' : '#ea580c'} />}
+            iconBg={isDarkMode ? 'rgba(251, 146, 60, 0.1)' : '#fff7ed'}
           />
           <StatCard
-            label="Low Stock"
+            label={t.dashboard.low_stock}
             value={stats.low_stock}
-            needsAction={stats.low_stock > 0}
-            info="Items under threshold"
-            icon={<AlertTriangle size={22} color="#ef4444" />}
-            iconBg="#fef2f2"
+            needsAction={stats.low_stock > 0 ? t.dashboard.need_action : null}
+            info={t.dashboard.items_running_low}
+            icon={<AlertTriangle size={22} color={isDarkMode ? '#f87171' : '#ef4444'} />}
+            iconBg={isDarkMode ? 'rgba(248, 113, 113, 0.1)' : '#fef2f2'}
           />
         </div>
 
@@ -165,8 +221,8 @@ const DashboardPage = () => {
         <div className="card chart-card">
           <div className="chart-header">
             <div className="chart-title">
-              <h2>Annual Sales TREND</h2>
-              <p>Revenue distribution for {selectedYear}</p>
+              <h2>{t.dashboard.annual_sales_trend}</h2>
+              <p>{t.dashboard.revenue_distribution} {selectedYear}</p>
             </div>
             <div className="chart-actions">
               <div className="select-box-native">
@@ -199,25 +255,46 @@ const DashboardPage = () => {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                <LineChart data={translatedChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <CartesianGrid 
+                    strokeDasharray="3 3" 
+                    vertical={false} 
+                    stroke={isDarkMode ? '#334155' : '#f0f0f0'} 
+                  />
                   <XAxis
                     dataKey="name"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 10, fill: '#8a92a6' }}
+                    tick={{ fontSize: 10, fill: isDarkMode ? 'var(--text-secondary)' : '#8a92a6' }}
                     dy={10}
                     padding={{ left: 20, right: 20 }}
                   />
                   <YAxis hide />
                   <Tooltip 
-                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                    formatter={(value) => [formatRupiah(value), 'Revenue']}
+                    contentStyle={{ 
+                      backgroundColor: 'var(--card-bg)', 
+                      borderColor: 'var(--border-color)',
+                      color: 'var(--text-primary)',
+                      borderRadius: '8px',
+                      boxShadow: 'var(--card-shadow)'
+                    }}
+                    itemStyle={{ color: 'var(--text-primary)' }}
+                    labelStyle={{ color: 'var(--text-primary)', fontWeight: 'bold' }}
+                    formatter={(value) => [formatRupiah(value), t.dashboard.revenue]}
                     labelFormatter={(label) => {
                       const fullMonths = {
-                        'JAN': 'January', 'FEB': 'February', 'MAR': 'March', 'APR': 'April',
-                        'MAY': 'May', 'JUN': 'June', 'JUL': 'July', 'AUG': 'August',
-                        'SEP': 'September', 'OCT': 'October', 'NOV': 'November', 'DEC': 'December'
+                        [t.dashboard.months_short.jan]: t.dashboard.months.january,
+                        [t.dashboard.months_short.feb]: t.dashboard.months.february,
+                        [t.dashboard.months_short.mar]: t.dashboard.months.march,
+                        [t.dashboard.months_short.apr]: t.dashboard.months.april,
+                        [t.dashboard.months_short.may]: t.dashboard.months.may,
+                        [t.dashboard.months_short.jun]: t.dashboard.months.june,
+                        [t.dashboard.months_short.jul]: t.dashboard.months.july,
+                        [t.dashboard.months_short.aug]: t.dashboard.months.august,
+                        [t.dashboard.months_short.sep]: t.dashboard.months.september,
+                        [t.dashboard.months_short.oct]: t.dashboard.months.october,
+                        [t.dashboard.months_short.nov]: t.dashboard.months.november,
+                        [t.dashboard.months_short.dec]: t.dashboard.months.december,
                       };
                       return fullMonths[label] || label;
                     }}

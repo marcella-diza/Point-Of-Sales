@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getReports, getReportSummary } from '../services/api';
+import translations, { getLanguage } from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -26,30 +28,11 @@ const toTitleCase = (str) => {
   return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 };
 
-const METHOD_STYLE = {
-  qris: { background: '#eef2ff', color: '#6366f1' },
-  cash: { background: '#f1f5f9', color: '#64748b' },
-};
-
 const getInitials = (name) =>
   (name || 'A').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
 
-const AVATAR_COLORS = [
-  { bg: '#dbeafe', color: '#2563eb' },
-  { bg: '#dcfce7', color: '#16a34a' },
-  { bg: '#fce7f3', color: '#db2777' },
-  { bg: '#fef3c7', color: '#d97706' },
-  { bg: '#ede9fe', color: '#7c3aed' },
-];
-
-const getAvatarColor = (name) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i);
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-};
-
 /* ── Detail Modal ── */
-const DetailModal = ({ order, onClose }) => {
+const DetailModal = ({ order, onClose, t, isDarkMode, methodStyle }) => {
   if (!order) return null;
   const subtotal = order.sub_total;
   const tax      = order.tax;
@@ -73,7 +56,7 @@ const DetailModal = ({ order, onClose }) => {
       >
         <div className="detail-modal-header">
           <div>
-            <h3>Order Detail</h3>
+            <h3>{t.lang === 'EN' ? 'Order Detail' : 'Detail Pesanan'}</h3>
             <span className="detail-order-code">{order.invoice_number}</span>
           </div>
           <button className="icon-btn" onClick={onClose}><X size={20} /></button>
@@ -81,21 +64,21 @@ const DetailModal = ({ order, onClose }) => {
 
         <div className="detail-meta-row">
           <div className="detail-meta-item">
-            <span className="meta-label">Customer</span>
+            <span className="meta-label">{t.report.table.customer_name}</span>
             <span className="meta-value">{toTitleCase(order.customer_name) || 'Generic'}</span>
           </div>
           <div className="detail-meta-item">
-            <span className="meta-label">Payment Method</span>
-            <span className="badge-method" style={METHOD_STYLE[order.payment_method] || METHOD_STYLE.cash}>
-              {order.payment_method.toUpperCase()}
+            <span className="meta-label">{t.report.table.payment_method}</span>
+            <span className="badge-method" style={methodStyle[order.payment_method] || methodStyle.cash}>
+              {order.payment_method === 'cash' ? t.report.methods.cash : t.report.methods.qris}
             </span>
           </div>
           <div className="detail-meta-item">
-            <span className="meta-label">Created By</span>
+            <span className="meta-label">{t.report.table.created_by}</span>
             <span className="meta-value">{order.user?.user_name || 'System'}</span>
           </div>
           <div className="detail-meta-item">
-            <span className="meta-label">Date &amp; Time</span>
+            <span className="meta-label">{t.report.table.date_time}</span>
             <span className="meta-value">{dateStr} · {timeStr}</span>
           </div>
         </div>
@@ -105,9 +88,9 @@ const DetailModal = ({ order, onClose }) => {
             <table className="detail-table">
               <thead>
                 <tr>
-                  <th>Product Name</th>
+                  <th>{t.inventory.table.product_name}</th>
                   <th className="th-center">Qty</th>
-                  <th className="th-right">Unit Price</th>
+                  <th className="th-right">{t.lang === 'EN' ? 'Unit Price' : 'Harga Satuan'}</th>
                   <th className="th-right">Subtotal</th>
                 </tr>
               </thead>
@@ -127,7 +110,7 @@ const DetailModal = ({ order, onClose }) => {
 
         <div className="detail-summary">
           <div className="detail-sum-row"><span>Subtotal</span><span>{formatRupiah(subtotal)}</span></div>
-          <div className="detail-sum-row"><span>Tax (10%)</span><span>{formatRupiah(tax)}</span></div>
+          <div className="detail-sum-row"><span>{t.lang === 'EN' ? 'Tax' : 'Pajak'} (10%)</span><span>{formatRupiah(tax)}</span></div>
           <div className="detail-sum-row detail-sum-total"><span>Total</span><span>{formatRupiah(total)}</span></div>
         </div>
       </motion.div>
@@ -137,6 +120,38 @@ const DetailModal = ({ order, onClose }) => {
 
 /* ── Page ── */
 const ReportPage = () => {
+  const { isDarkMode } = useTheme();
+
+  const METHOD_STYLE = isDarkMode ? {
+    qris: { background: 'rgba(99, 102, 241, 0.25)', color: '#818cf8' },
+    cash: { background: 'rgba(148, 163, 184, 0.25)', color: '#f1f5f9' },
+  } : {
+    qris: { background: 'rgba(99, 102, 241, 0.15)', color: '#6366f1' },
+    cash: { background: 'rgba(100, 116, 139, 0.15)', color: '#64748b' },
+  };
+
+  const AVATAR_COLORS = isDarkMode ? [
+    { bg: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' },
+    { bg: 'rgba(16, 185, 129, 0.2)', color: '#34d399' },
+    { bg: 'rgba(236, 72, 153, 0.2)', color: '#f472b6' },
+    { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' },
+    { bg: 'rgba(139, 92, 246, 0.2)', color: '#a78bfa' },
+    { bg: 'rgba(249, 115, 22, 0.2)', color: '#fb923c' },
+  ] : [
+    { bg: '#dbeafe', color: '#1d4ed8' },
+    { bg: '#dcfce7', color: '#15803d' },
+    { bg: '#fce7f3', color: '#be185d' },
+    { bg: '#fef3c7', color: '#b45309' },
+    { bg: '#ede9fe', color: '#6d28d9' },
+    { bg: '#ffedd5', color: '#c2410c' },
+  ];
+
+  const getAvatarColor = (name) => {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i);
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  };
+
   const [reports,        setReports]        = useState([]);
   const [loading,        setLoading]        = useState(true);
   const [error,          setError]          = useState(null);
@@ -147,8 +162,22 @@ const ReportPage = () => {
   const [selectedYear,   setSelectedYear]   = useState(new Date().getFullYear());
   const [summaryData,    setSummaryData]    = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [lang, setLangState] = useState(getLanguage());
 
-  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = { ...translations[lang], lang };
+
+  const monthNames = [
+    t.dashboard.months.january, t.dashboard.months.february, t.dashboard.months.march,
+    t.dashboard.months.april, t.dashboard.months.may, t.dashboard.months.june,
+    t.dashboard.months.july, t.dashboard.months.august, t.dashboard.months.september,
+    t.dashboard.months.october, t.dashboard.months.november, t.dashboard.months.december
+  ];
 
   useEffect(() => { fetchReports(); }, []);
   useEffect(() => { fetchSummary(selectedMonth, selectedYear); }, [selectedMonth, selectedYear]);
@@ -174,7 +203,7 @@ const ReportPage = () => {
       }
       setError(null);
     } catch (err) {
-      setError('Failed to load reports');
+      setError(t.lang === 'EN' ? 'Failed to load reports' : 'Gagal memuat laporan');
       console.error(err);
     } finally { setLoading(false); }
   };
@@ -197,19 +226,19 @@ const ReportPage = () => {
 
   const reportStatsDisplay = [
     {
-      label: 'Total Revenue', value: formatRupiah(totalRevAgg),
-      avg: `${formatRupiah(totalRevAgg / (dateFiltered.length || 1))} Average`,
-      icon: <CreditCard size={22} color="#007bff" />, bg: '#eef6ff',
+      label: t.report.total_revenue, value: formatRupiah(totalRevAgg),
+      avg: `${formatRupiah(totalRevAgg / (dateFiltered.length || 1))} ${t.report.average}`,
+      icon: <CreditCard size={22} color={isDarkMode ? 'var(--primary)' : '#007bff'} />, bg: isDarkMode ? 'rgba(59, 130, 246, 0.1)' : '#eef6ff',
     },
     {
-      label: 'Products Sold', value: `${productsAgg} Items`,
-      avg: `${(productsAgg / (dateFiltered.length || 1)).toFixed(1)} Avg Per Order`,
-      icon: <ShoppingBag size={22} color="#10b981" />, bg: '#ecfdf5',
+      label: t.report.products_sold, value: `${productsAgg} ${t.report.items}`,
+      avg: `${(productsAgg / (dateFiltered.length || 1)).toFixed(1)} ${t.report.average_per_order}`,
+      icon: <ShoppingBag size={22} color="#10b981" />, bg: 'rgba(16, 185, 129, 0.1)',
     },
     {
-      label: 'Top Payment Method', value: topPayAgg.toUpperCase(),
-      avg: `${topPayCount} Transactions`,
-      icon: <Wallet size={22} color="#f59e0b" />, bg: '#fffbeb',
+      label: t.report.top_payment_method, value: topPayAgg === 'cash' ? t.report.methods.cash : (topPayAgg === 'qris' ? t.report.methods.qris : topPayAgg.toUpperCase()),
+      avg: `${topPayCount} ${t.report.transactions}`,
+      icon: <Wallet size={22} color="#f59e0b" />, bg: 'rgba(245, 158, 11, 0.1)',
     },
   ];
 
@@ -221,11 +250,21 @@ const ReportPage = () => {
   const handleSearch = (val) => { setSearch(val); setCurrentPage(1); };
 
   const availableYears = [...new Set(reports.map(r => new Date(r.created_at).getFullYear()))].sort((a,b) => b-a);
-  const availableMonthNumbers = [...new Set(
+  
+  // Logic to ensure current month is always available
+  const now = new Date();
+  const currentMonthNum = now.getMonth() + 1;
+  const currentYearNum = now.getFullYear();
+  let availableMonthNumbers = [...new Set(
     reports
       .filter(r => new Date(r.created_at).getFullYear() === Number(selectedYear))
       .map(r => new Date(r.created_at).getMonth() + 1)
-  )].sort((a, b) => a - b);
+  )];
+
+  if (Number(selectedYear) === currentYearNum && !availableMonthNumbers.includes(currentMonthNum)) {
+    availableMonthNumbers.push(currentMonthNum);
+  }
+  availableMonthNumbers.sort((a, b) => a - b);
 
   const handleYearChange = (year) => {
     setSelectedYear(year); setCurrentPage(1);
@@ -249,19 +288,19 @@ const ReportPage = () => {
     }));
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Sales Report");
+    XLSX.utils.book_append_sheet(wb, ws, t.report.sales_report);
     XLSX.writeFile(wb, `Sales_Report_${monthNames[selectedMonth-1]}_${selectedYear}.xlsx`);
   };
 
   const handleExportPDF = () => {
     if (searchFiltered.length === 0) return;
     const doc = new jsPDF();
-    doc.setFontSize(18); doc.text('Sales Report', 14, 22);
+    doc.setFontSize(18); doc.text(t.report.sales_report, 14, 22);
     doc.setFontSize(11); doc.setTextColor(100);
     doc.text(`${monthNames[selectedMonth-1]} ${selectedYear}`, 14, 30);
-    doc.text(`Total Revenue: ${formatRupiah(totalRevAgg)}`, 14, 40);
-    doc.text(`Products Sold: ${productsAgg} Items`, 14, 46);
-    doc.text(`Transactions: ${dateFiltered.length}`, 14, 52);
+    doc.text(`${t.report.total_revenue}: ${formatRupiah(totalRevAgg)}`, 14, 40);
+    doc.text(`${t.report.products_sold}: ${productsAgg} ${t.report.items}`, 14, 46);
+    doc.text(`${t.report.transactions}: ${dateFiltered.length}`, 14, 52);
     autoTable(doc, {
       startY: 60,
       head: [['No', 'Order Code', 'Customer', 'Total', 'Payment', 'Created By', 'Date']],
@@ -282,8 +321,8 @@ const ReportPage = () => {
         {/* ── Header ── */}
         <div className="report-header">
           <div className="report-title">
-            <h2>Sales Report</h2>
-            <span className="badge-report">TRANSACTIONS</span>
+            <h2>{t.report.sales_report}</h2>
+            <span className="badge-report">{t.report.transactions}</span>
           </div>
         </div>
 
@@ -312,7 +351,7 @@ const ReportPage = () => {
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder="Search by customer or order code..."
+              placeholder={t.report.search_placeholder + "..."}
               value={search}
               onChange={e => handleSearch(e.target.value)}
             />
@@ -342,10 +381,10 @@ const ReportPage = () => {
           {/* Export */}
           <div className="export-btns">
             <button className="btn-export excel" onClick={handleExportExcel} disabled={searchFiltered.length === 0}>
-              <FileSpreadsheet size={16} /> Export Excel
+              <FileSpreadsheet size={16} /> {t.report.export} Excel
             </button>
             <button className="btn-export pdf" onClick={handleExportPDF} disabled={searchFiltered.length === 0}>
-              <FileText size={16} /> Export PDF
+              <FileText size={16} /> {t.report.export} PDF
             </button>
           </div>
         </div>
@@ -358,19 +397,19 @@ const ReportPage = () => {
               <thead>
                 <tr>
                   <th className="col-no">No</th>
-                  <th className="col-code">Order Code</th>
-                  <th className="col-customer">Customer Name</th>
-                  <th className="col-total">Total Price</th>
-                  <th className="col-method">Payment Method</th>
-                  <th className="col-created">Created By</th>
-                  <th className="col-date">Date &amp; Time</th>
-                  <th className="col-action">Action</th>
+                  <th className="col-code">{t.report.table.order_code}</th>
+                  <th className="col-customer">{t.report.table.customer_name}</th>
+                  <th className="col-total">{t.report.table.total_price}</th>
+                  <th className="col-method">{t.report.table.payment_method}</th>
+                  <th className="col-created">{t.report.table.created_by}</th>
+                  <th className="col-date">{t.report.table.date_time}</th>
+                  <th className="col-action">{t.report.table.action}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr><td colSpan="8">
-                    <div className="tx-loading"><Loader2 className="spinner" size={40} /><p>Loading reports...</p></div>
+                    <div className="tx-loading"><Loader2 className="spinner" size={40} /><p>{t.lang === 'EN' ? 'Loading reports...' : 'Memuat laporan...'}</p></div>
                   </td></tr>
                 ) : error ? (
                   <tr><td colSpan="8">
@@ -378,7 +417,7 @@ const ReportPage = () => {
                   </td></tr>
                 ) : pageRows.length === 0 ? (
                   <tr><td colSpan="8">
-                    <div className="tx-empty">No transactions found.</div>
+                    <div className="tx-empty">{t.lang === 'EN' ? 'No transactions found.' : 'Tidak ada transaksi ditemukan.'}</div>
                   </td></tr>
                 ) : (
                   pageRows.map((item, idx) => {
@@ -400,7 +439,7 @@ const ReportPage = () => {
                         <td className="col-total"><span className="price-txt">{formatRupiah(item.total)}</span></td>
                         <td className="col-method">
                           <span className="badge-method" style={METHOD_STYLE[item.payment_method] || METHOD_STYLE.cash}>
-                            {item.payment_method.toUpperCase()}
+                            {item.payment_method === 'cash' ? t.report.methods.cash : t.report.methods.qris}
                           </span>
                         </td>
                         <td className="col-created">
@@ -430,7 +469,7 @@ const ReportPage = () => {
 
           <div className="pagination">
             <div className="pagination-info">
-              Showing {searchFiltered.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + ROWS_PER_PAGE, searchFiltered.length)} of {searchFiltered.length} transactions
+              {t.report.showing} {searchFiltered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, searchFiltered.length)} {t.general.of} {searchFiltered.length} {t.lang === 'EN' ? 'transactions' : 'transaksi'}
             </div>
             <div className="pagination-btns">
               <button className="page-btn" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 1}>
@@ -457,7 +496,7 @@ const ReportPage = () => {
 
       </div>
 
-      <DetailModal order={viewOrder} onClose={() => setViewOrder(null)} />
+      <DetailModal order={viewOrder} onClose={() => setViewOrder(null)} t={t} isDarkMode={isDarkMode} methodStyle={METHOD_STYLE} />
     </MainLayout>
   );
 };

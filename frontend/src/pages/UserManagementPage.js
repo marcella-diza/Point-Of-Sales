@@ -4,6 +4,8 @@ import MainLayout from '../layouts/MainLayout';
 import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Shield, User, Loader2, Mail } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getUsers, createUser, updateUser, deleteUser } from '../services/api';
+import translations, { getLanguage } from '../utils/language';
+import { useTheme } from '../utils/ThemeContext';
 import Swal from 'sweetalert2';
 import './UserManagementPage.css';
 
@@ -13,22 +15,8 @@ const roles = ['Admin', 'Cashier'];
 const getInitials = (name) =>
   name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
 
-const AVATAR_COLORS = [
-  { bg: '#dbeafe', color: '#1d4ed8' },
-  { bg: '#dcfce7', color: '#15803d' },
-  { bg: '#fce7f3', color: '#be185d' },
-  { bg: '#fef3c7', color: '#b45309' },
-  { bg: '#ede9fe', color: '#6d28d9' },
-  { bg: '#ffedd5', color: '#c2410c' },
-];
-const getAvatarColor = (name) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i);
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-};
-
 /* ── User Modal ── */
-const UserModal = ({ isOpen, onClose, onSave, user }) => {
+const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
   const [formData, setFormData] = useState(
     user
       ? { ...user }
@@ -41,19 +29,19 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="modal-content"
+        className="usermgmt-modal"
       >
-        <div className="modal-header">
-          <h3>{user ? 'Edit User' : 'Add New User'}</h3>
+        <div className="usermgmt-modal-header">
+          <h3>{user ? t.user_mgmt.edit_user : t.user_mgmt.add_new_user}</h3>
           <button className="icon-btn" onClick={onClose}><X size={20} /></button>
         </div>
 
-        <div className="modal-body">
-          <form className="modal-form">
+        <div className="usermgmt-modal-body">
+          <form className="usermgmt-modal-form">
 
             {/* Username */}
             <div className="input-group">
-              <label>Username</label>
+              <label>{t.user_mgmt.username_label}</label>
               <div className="input-with-icon">
                 <User size={18} className="input-icon" />
                 <input
@@ -69,7 +57,7 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
 
             {/* Email */}
             <div className="input-group">
-              <label>Email Address</label>
+              <label>{t.user_mgmt.email_label}</label>
               <div className="input-with-icon">
                 <Mail size={18} className="input-icon" />
                 <input
@@ -85,14 +73,14 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
 
             {/* Role */}
             <div className="input-group">
-              <label>Role</label>
+              <label>{t.user_mgmt.role_label}</label>
               <div className="input-with-icon">
                 <Shield size={18} className="input-icon" />
                 <select
                   value={formData.role}
                   onChange={e => setFormData({ ...formData, role: e.target.value })}
                 >
-                  {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                  {roles.map(r => <option key={r} value={r}>{t.user_mgmt.roles[r.toLowerCase()] || r}</option>)}
                 </select>
               </div>
             </div>
@@ -100,13 +88,13 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
           </form>
         </div>
 
-        <div className="modal-footer">
+        <div className="usermgmt-modal-footer">
           <button
             className="btn-add btn-full"
             onClick={() => onSave(formData)}
             disabled={!formData.username || !formData.email}
           >
-            {user ? 'Update User' : 'Add User'}
+            {user ? t.user_mgmt.edit_user : t.user_mgmt.add_new_user}
           </button>
         </div>
       </motion.div>
@@ -116,6 +104,30 @@ const UserModal = ({ isOpen, onClose, onSave, user }) => {
 
 /* ── Page ── */
 const UserManagementPage = () => {
+  const { isDarkMode } = useTheme();
+
+  const AVATAR_COLORS = isDarkMode ? [
+    { bg: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' },
+    { bg: 'rgba(16, 185, 129, 0.2)', color: '#34d399' },
+    { bg: 'rgba(236, 72, 153, 0.2)', color: '#f472b6' },
+    { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' },
+    { bg: 'rgba(139, 92, 246, 0.2)', color: '#a78bfa' },
+    { bg: 'rgba(249, 115, 22, 0.2)', color: '#fb923c' },
+  ] : [
+    { bg: '#dbeafe', color: '#1d4ed8' },
+    { bg: '#dcfce7', color: '#15803d' },
+    { bg: '#fce7f3', color: '#be185d' },
+    { bg: '#fef3c7', color: '#b45309' },
+    { bg: '#ede9fe', color: '#6d28d9' },
+    { bg: '#ffedd5', color: '#c2410c' },
+  ];
+
+  const getAvatarColor = (name) => {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i);
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  };
+
   const [users, setUsers]                       = useState([]);
   const [loading, setLoading]                   = useState(true);
   const [actionLoading, setActionLoading]       = useState(false);
@@ -125,6 +137,15 @@ const UserManagementPage = () => {
   const [selectedRole, setSelectedRole]         = useState('All');
   const [searchTerm, setSearchTerm]             = useState('');
   const [currentPage, setCurrentPage]           = useState(1);
+  const [lang, setLangState] = useState(getLanguage());
+
+  useEffect(() => {
+    const handleLangChange = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', handleLangChange);
+    return () => window.removeEventListener('languageChange', handleLangChange);
+  }, []);
+
+  const t = { ...translations[lang], lang };
 
   useEffect(() => {
     fetchUsers();
@@ -142,7 +163,7 @@ const UserManagementPage = () => {
       setUsers(mappedData);
       setError(null);
     } catch (err) {
-      setError('Failed to load users. Please try again.');
+      setError(t.lang === 'EN' ? 'Failed to load users. Please try again.' : 'Gagal memuat pengguna. Silakan coba lagi.');
       console.error(err);
     } finally {
       setLoading(false);
@@ -190,11 +211,14 @@ const UserManagementPage = () => {
 
       Swal.fire({
         icon: 'success',
-        title: 'Success!',
-        text: `User has been ${editingUser ? 'updated' : 'created'} successfully.`,
+        title: t.lang === 'EN' ? 'Success!' : 'Berhasil!',
+        text: t.lang === 'EN' 
+          ? `User has been ${editingUser ? 'updated' : 'created'} successfully.`
+          : `Pengguna telah ${editingUser ? 'diperbarui' : 'dibuat'} dengan sukses.`,
         showConfirmButton: false,
         timer: 1500,
-        background: '#fff',
+        background: isDarkMode ? 'var(--card-bg)' : '#fff',
+        color: isDarkMode ? '#fff' : '#545454',
         iconColor: '#22c55e',
       });
     } catch (err) {
@@ -202,7 +226,9 @@ const UserManagementPage = () => {
         icon: 'error',
         title: 'Oops...',
         text: err.message || 'Failed to save user',
-        confirmButtonColor: '#007bff'
+        confirmButtonColor: '#007bff',
+        background: isDarkMode ? 'var(--card-bg)' : '#fff',
+        color: isDarkMode ? '#fff' : '#545454',
       });
     } finally {
       setActionLoading(false);
@@ -211,13 +237,15 @@ const UserManagementPage = () => {
 
   const handleDelete = async (id) => {
     const result = await Swal.fire({
-      title: 'Are you sure?',
-      text: "This user will be permanently removed!",
+      title: t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
+      text: t.lang === 'EN' ? "This user will be permanently removed!" : "Pengguna ini akan dihapus secara permanen!",
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',
       cancelButtonColor: '#6c757d',
-      confirmButtonText: 'Yes, delete user!'
+      confirmButtonText: t.lang === 'EN' ? 'Yes, delete user!' : 'Ya, hapus pengguna!',
+      background: isDarkMode ? 'var(--card-bg)' : '#fff',
+      color: isDarkMode ? '#fff' : '#545454',
     });
 
     if (result.isConfirmed) {
@@ -228,17 +256,21 @@ const UserManagementPage = () => {
 
         Swal.fire({
           icon: 'success',
-          title: 'Deleted!',
-          text: 'User has been removed successfully.',
+          title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
+          text: t.lang === 'EN' ? 'User has been removed successfully.' : 'Pengguna telah berhasil dihapus.',
           showConfirmButton: false,
-          timer: 1500
+          timer: 1500,
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
       } catch (err) {
         Swal.fire({
           icon: 'error',
           title: 'Error!',
           text: err.message || 'Failed to delete user',
-          confirmButtonColor: '#007bff'
+          confirmButtonColor: '#007bff',
+          background: isDarkMode ? 'var(--card-bg)' : '#fff',
+          color: isDarkMode ? '#fff' : '#545454',
         });
       } finally {
         setActionLoading(false);
@@ -246,7 +278,10 @@ const UserManagementPage = () => {
     }
   };
 
-  const ROLE_STYLE = {
+  const ROLE_STYLE = isDarkMode ? {
+    Admin:   { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171', icon: <Shield size={11} /> },
+    Cashier: { bg: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', icon: <User size={11} /> },
+  } : {
     Admin:   { bg: '#fef2f2', color: '#b91c1c', icon: <Shield size={11} /> },
     Cashier: { bg: '#f0fdf4', color: '#15803d', icon: <User size={11} /> },
   };
@@ -258,8 +293,8 @@ const UserManagementPage = () => {
         {/* Header */}
         <div className="usermgmt-header">
           <div className="usermgmt-title">
-            <h2>User Management</h2>
-            <span className="badge-usermgmt">USER CONTROL</span>
+            <h2>{t.user_mgmt.user_management}</h2>
+            <span className="badge-usermgmt">{t.user_mgmt.user_control}</span>
           </div>
         </div>
 
@@ -269,7 +304,7 @@ const UserManagementPage = () => {
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder="Search by name or email..."
+              placeholder={t.user_mgmt.search_placeholder + "..."}
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
             />
@@ -277,14 +312,14 @@ const UserManagementPage = () => {
 
           <div className="select-box-native">
             <select value={selectedRole} onChange={(e) => handleRoleChange(e.target.value)}>
-              <option value="All">All Roles</option>
-              {roles.map(r => <option key={r} value={r}>{r}</option>)}
+              <option value="All">{t.user_mgmt.roles.all}</option>
+              {roles.map(r => <option key={r} value={r}>{t.user_mgmt.roles[r.toLowerCase()] || r}</option>)}
             </select>
             <ChevronDown size={15} className="select-chevron" />
           </div>
 
           <button className="btn-add" onClick={handleAdd}>
-            <Plus size={18} /> Add New User
+            <Plus size={18} /> {t.user_mgmt.add_new_user}
           </button>
         </div>
 
@@ -293,7 +328,7 @@ const UserManagementPage = () => {
           {loading ? (
             <div className="table-loading-state">
               <Loader2 className="spinner" size={40} />
-              <p>Loading users...</p>
+              <p>{t.lang === 'EN' ? 'Loading users...' : 'Memuat pengguna...'}</p>
             </div>
           ) : error ? (
             <div className="table-error-state">
@@ -308,17 +343,17 @@ const UserManagementPage = () => {
                   <thead>
                     <tr>
                       <th className="col-no">No</th>
-                      <th className="col-user">Username</th>
-                      <th className="col-email">Email</th>
-                      <th className="col-role">Role</th>
-                      <th className="col-login">Created At</th>
-                      <th className="col-actions">Actions</th>
+                      <th className="col-user">{t.user_mgmt.table.username}</th>
+                      <th className="col-email">{t.user_mgmt.table.email}</th>
+                      <th className="col-role">{t.user_mgmt.table.role}</th>
+                      <th className="col-login">{t.user_mgmt.table.created_at}</th>
+                      <th className="col-actions">{t.user_mgmt.table.actions}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pageRows.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="td-empty">No users found.</td>
+                        <td colSpan="6" className="td-empty">{t.lang === 'EN' ? 'No users found.' : 'Pengguna tidak ditemukan.'}</td>
                       </tr>
                     ) : (
                       pageRows.map((user, index) => {
@@ -348,7 +383,7 @@ const UserManagementPage = () => {
                             <td className="col-role">
                               <span className="role-badge" style={{ background: roleStyle.bg, color: roleStyle.color }}>
                                 {roleStyle.icon}
-                                {user.role}
+                                {t.user_mgmt.roles[user.role.toLowerCase()] || user.role}
                               </span>
                             </td>
 
@@ -408,7 +443,7 @@ const UserManagementPage = () => {
 
               <div className="pagination">
                 <div className="pagination-info">
-                  Showing {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + rowsPerPage, filtered.length)} of {filtered.length} users
+                  {t.lang === 'EN' ? 'Showing' : 'Menampilkan'} {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + rowsPerPage, filtered.length)} {t.general.of} {filtered.length} {t.lang === 'EN' ? 'users' : 'pengguna'}
                 </div>
                 <div className="pagination-btns">
                   <button className="page-btn" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 1}>
@@ -446,6 +481,8 @@ const UserManagementPage = () => {
         onClose={() => setIsModalOpen(false)}
         onSave={handleSave}
         user={editingUser}
+        t={t}
+        isDarkMode={isDarkMode}
       />
     </MainLayout>
   );
