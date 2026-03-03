@@ -596,6 +596,15 @@ body.dark-mode .input-group input::placeholder {
 
   .pagination      { flex-direction: row; justify-content: space-between; align-items: center; padding: 14px 16px; }
   .pagination-info { font-size: 12px; }
+  .action-btns { gap: 6px; }
+  .action-icon-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 10px !important;
+    flex-shrink: 0;
+  }
 }
 
 
@@ -623,9 +632,30 @@ body.dark-mode .input-group input::placeholder {
   .pagination      { flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px; }
   .pagination-info { font-size: 11px; text-align: center; }
   .pagination-btns { justify-content: center; }
+  .action-btns { gap: 6px; }
+  .action-icon-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 10px !important;
+    flex-shrink: 0;
+  }
 
   /* Modal — bottom sheet */
   .modal-overlay { align-items: flex-end; padding: 0; }
   .usermgmt-modal { border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; }
   .usermgmt-modal-body    { max-height: none; }
+
+  .usermgmt-container { gap: 16px; }
+  /* ... semua isi yang sudah ada ... */
+  .usermgmt-modal-body { max-height: none; }
+
+  /* ── TAMBAHKAN DI SINI (sebelum tutup kurung kurawal) ── */
+  .usermgmt-table-scroll {
+    overflow-x: auto;
+    max-width: calc(100vw - 32px);
+    -webkit-overflow-scrolling: touch;
+  }
+  .usermgmt-table { min-width: 520px; }
 }

@@ -1,13 +1,44 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, Menu, X, Sun, Moon, Shield, User } from 'lucide-react';
+import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, Menu, X, Sun, Moon, Shield, User, AlertTriangle } from 'lucide-react';
 import { getUser, removeToken } from '../services/api';
 import translations, { getLanguage, setLanguage } from '../utils/language';
 import { useTheme } from '../utils/ThemeContext';
 import './MainLayout.css';
- 
+
 const getInitials = (name) =>
   (name || '').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+
+/* ── Logout Confirm Modal ── */
+const LogoutModal = ({ isOpen, onConfirm, onCancel, lang }) => {
+  if (!isOpen) return null;
+  const isID = lang === 'ID';
+  return (
+    <div className="logout-modal-overlay" onClick={onCancel}>
+      <div className="logout-modal" onClick={e => e.stopPropagation()}>
+        <div className="logout-modal-icon">
+          <AlertTriangle size={28} color="#ef4444" />
+        </div>
+        <h3 className="logout-modal-title">
+          {isID ? 'Konfirmasi Keluar' : 'Confirm Logout'}
+        </h3>
+        <p className="logout-modal-desc">
+          {isID
+            ? 'Apakah Anda yakin ingin keluar dari akun ini?'
+            : 'Are you sure you want to log out of your account?'}
+        </p>
+        <div className="logout-modal-actions">
+          <button className="logout-btn-cancel" onClick={onCancel}>
+            {isID ? 'Batal' : 'Cancel'}
+          </button>
+          <button className="logout-btn-confirm" onClick={onConfirm}>
+            {isID ? 'Keluar' : 'Logout'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /* ── Language Switcher ── */
 const LangSwitcher = () => {
@@ -85,11 +116,11 @@ const Sidebar = ({ isOpen, onClose }) => {
   const t = translations[lang];
 
   const allItems = [
-    { name: t.dashboard.dashboard,       icon: <LayoutGrid size={20} />, path: '/dashboard',      roles: ['admin', 'cashier'] },
+    { name: t.dashboard.dashboard,         icon: <LayoutGrid size={20} />, path: '/dashboard',       roles: ['admin', 'cashier'] },
     { name: t.transaction.transaction,     icon: <FileText size={20} />,   path: '/transaction',     roles: ['admin', 'cashier'] },
-    { name: t.report.report,          icon: <BarChart2 size={20} />,  path: '/report',          roles: ['admin'] },
-    { name: t.inventory.inventory,       icon: <Box size={20} />,        path: '/inventory',       roles: ['admin'] },
-    { name: t.user_mgmt.user_management, icon: <Users size={20} />,      path: '/user-management', roles: ['admin'] },
+    { name: t.report.report,               icon: <BarChart2 size={20} />,  path: '/report',          roles: ['admin'] },
+    { name: t.inventory.inventory,         icon: <Box size={20} />,        path: '/inventory',       roles: ['admin'] },
+    { name: t.user_mgmt.user_management,   icon: <Users size={20} />,      path: '/user-management', roles: ['admin'] },
   ];
 
   const navItems = allItems.filter(item => item.roles.includes(role));
@@ -100,7 +131,6 @@ const Sidebar = ({ isOpen, onClose }) => {
         className={`sidebar-overlay ${isOpen ? 'overlay-visible' : ''}`}
         onClick={onClose}
       />
-
       <aside className={`sidebar ${isOpen ? 'sidebar-open' : ''}`}>
         <button className="sidebar-close-btn" onClick={onClose} aria-label="Close menu">
           <X size={16} />
@@ -130,7 +160,6 @@ const Sidebar = ({ isOpen, onClose }) => {
           ))}
         </nav>
 
-        {/* ── Bottom switchers ── */}
         <div className="sidebar-bottom">
           <div className="switcher-divider" />
           <LangSwitcher />
@@ -144,8 +173,9 @@ const Sidebar = ({ isOpen, onClose }) => {
 /* ── Header ── */
 const Header = ({ onHamburgerClick }) => {
   const { isDarkMode } = useTheme();
-  const [open, setOpen] = useState(false);
-  const [lang, setLangState] = useState(getLanguage());
+  const [open, setOpen]               = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [lang, setLangState]          = useState(getLanguage());
 
   useEffect(() => {
     const handleLangChange = () => setLangState(getLanguage());
@@ -153,34 +183,33 @@ const Header = ({ onHamburgerClick }) => {
     return () => window.removeEventListener('languageChange', handleLangChange);
   }, []);
 
-  const t = translations[lang];
+  const t        = translations[lang];
   const popupRef = useRef(null);
   const navigate = useNavigate();
-  const user = getUser();
-
+  const user     = getUser();
   const userName = user?.user_name || 'User';
-  
+
   const ROLE_STYLE = isDarkMode ? {
-    admin:   { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171', icon: <Shield size={11} /> },
-    cashier: { bg: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', icon: <User size={11} /> },
+    admin:   { bg: 'rgba(239, 68, 68, 0.2)',  color: '#f87171', icon: <Shield size={11} /> },
+    cashier: { bg: 'rgba(34, 197, 94, 0.2)',  color: '#4ade80', icon: <User size={11} /> },
   } : {
     admin:   { bg: '#fef2f2', color: '#b91c1c', icon: <Shield size={11} /> },
     cashier: { bg: '#f0fdf4', color: '#15803d', icon: <User size={11} /> },
   };
 
   const currentRole = user?.role?.toLowerCase() || 'cashier';
-  const roleStyle = ROLE_STYLE[currentRole] || ROLE_STYLE.cashier;
-  const roleLabel = currentRole === 'admin' 
-    ? (t.user_mgmt?.roles?.admin || 'Administrator') 
+  const roleStyle   = ROLE_STYLE[currentRole] || ROLE_STYLE.cashier;
+  const roleLabel   = currentRole === 'admin'
+    ? (t.user_mgmt?.roles?.admin   || 'Administrator')
     : (t.user_mgmt?.roles?.cashier || 'Cashier');
-  
+
   const AVATAR_COLORS = isDarkMode ? [
-    { bg: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' },
-    { bg: 'rgba(16, 185, 129, 0.2)', color: '#34d399' },
-    { bg: 'rgba(236, 72, 153, 0.2)', color: '#f472b6' },
-    { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' },
-    { bg: 'rgba(139, 92, 246, 0.2)', color: '#a78bfa' },
-    { bg: 'rgba(249, 115, 22, 0.2)', color: '#fb923c' },
+    { bg: 'rgba(59, 130, 246, 0.2)',  color: '#60a5fa' },
+    { bg: 'rgba(16, 185, 129, 0.2)',  color: '#34d399' },
+    { bg: 'rgba(236, 72, 153, 0.2)',  color: '#f472b6' },
+    { bg: 'rgba(245, 158, 11, 0.2)',  color: '#fbbf24' },
+    { bg: 'rgba(139, 92, 246, 0.2)',  color: '#a78bfa' },
+    { bg: 'rgba(249, 115, 22, 0.2)',  color: '#fb923c' },
   ] : [
     { bg: '#dbeafe', color: '#1d4ed8' },
     { bg: '#dcfce7', color: '#15803d' },
@@ -209,76 +238,92 @@ const Header = ({ onHamburgerClick }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
 
-  const handleLogout = () => {
+  // Open confirm modal instead of logging out directly
+  const handleLogoutClick = () => {
     setOpen(false);
+    setLogoutModalOpen(true);
+  };
+
+  const handleLogoutConfirm = () => {
+    setLogoutModalOpen(false);
     removeToken();
     localStorage.removeItem('user');
     navigate('/login');
   };
 
   return (
-    <header className="header">
-      <button className="hamburger-btn" onClick={onHamburgerClick} aria-label="Open menu">
-        <Menu size={22} />
-      </button>
+    <>
+      <header className="header">
+        <button className="hamburger-btn" onClick={onHamburgerClick} aria-label="Open menu">
+          <Menu size={22} />
+        </button>
 
-      <div className="header-spacer" />
+        <div className="header-spacer" />
 
-      <div className="user-profile" ref={popupRef}>
-        <div className="user-trigger" onClick={() => setOpen(prev => !prev)}>
-          <div className="user-info">
-            <span className="user-name">{userName}</span>
-            <span 
-              className="role-badge-header" 
-              style={{ background: roleStyle.bg, color: roleStyle.color }}
-            >
-              {roleStyle.icon}
-              {roleLabel}
-            </span>
-          </div>
-          <div className={`user-avatar ${open ? 'avatar-active' : ''}`}>
-            <div 
-              className="user-avatar-initials avatar-mini"
-              style={{ background: avatarColor.bg, color: avatarColor.color }}
-            >
-              {getInitials(userName)}
+        <div className="user-profile" ref={popupRef}>
+          <div className="user-trigger" onClick={() => setOpen(prev => !prev)}>
+            <div className="user-info">
+              <span className="user-name">{userName}</span>
+              <span
+                className="role-badge-header"
+                style={{ background: roleStyle.bg, color: roleStyle.color }}
+              >
+                {roleStyle.icon}
+                {roleLabel}
+              </span>
+            </div>
+            <div className={`user-avatar ${open ? 'avatar-active' : ''}`}>
+              <div
+                className="user-avatar-initials avatar-mini"
+                style={{ background: avatarColor.bg, color: avatarColor.color }}
+              >
+                {getInitials(userName)}
+              </div>
             </div>
           </div>
-        </div>
 
-        {open && (
-          <div className="user-popup">
-            <div className="popup-user-row">
-              <div className="popup-avatar">
-                <div 
-                  className="user-avatar-initials"
-                  style={{ background: avatarColor.bg, color: avatarColor.color }}
-                >
-                  {getInitials(userName)}
+          {open && (
+            <div className="user-popup">
+              <div className="popup-user-row">
+                <div className="popup-avatar">
+                  <div
+                    className="user-avatar-initials"
+                    style={{ background: avatarColor.bg, color: avatarColor.color }}
+                  >
+                    {getInitials(userName)}
+                  </div>
+                </div>
+                <div>
+                  <span className="popup-name">{userName}</span>
+                  <span
+                    className="role-badge-header popup-badge-adjust"
+                    style={{ background: roleStyle.bg, color: roleStyle.color }}
+                  >
+                    {roleStyle.icon}
+                    {roleLabel}
+                  </span>
                 </div>
               </div>
-              <div>
-                <span className="popup-name">{userName}</span>
-                <span 
-                  className="role-badge-header popup-badge-adjust" 
-                  style={{ background: roleStyle.bg, color: roleStyle.color }}
-                >
-                  {roleStyle.icon}
-                  {roleLabel}
-                </span>
-              </div>
+
+              <div className="popup-divider" />
+
+              <button className="popup-item popup-item-danger" onClick={handleLogoutClick}>
+                <LogOut size={15} />
+                {t.logout}
+              </button>
             </div>
+          )}
+        </div>
+      </header>
 
-            <div className="popup-divider" />
-
-            <button className="popup-item popup-item-danger" onClick={handleLogout}>
-              <LogOut size={15} />
-              Logout
-            </button>
-          </div>
-        )}
-      </div>
-    </header>
+      {/* ── Logout Confirm Modal ── */}
+      <LogoutModal
+        isOpen={logoutModalOpen}
+        onConfirm={handleLogoutConfirm}
+        onCancel={() => setLogoutModalOpen(false)}
+        lang={lang}
+      />
+    </>
   );
 };
 

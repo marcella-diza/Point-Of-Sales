@@ -521,14 +521,14 @@ const InventoryPage = () => {
                                 onClick={() => handleEdit(item)}
                                 disabled={actionLoading}
                               >
-                                <Edit2 size={16} />
+                                <Edit2 size={18} />
                               </button>
                               <button 
                                 className="action-icon-btn delete" 
                                 onClick={() => handleDelete(item.id)}
                                 disabled={actionLoading}
                               >
-                                <Trash2 size={16} />
+                                <Trash2 size={18} />
                               </button>
                             </div>
                           </td>

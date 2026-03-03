@@ -84,3 +84,14 @@ a {
   box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
 }
+
+/* ── Mobile overflow fix ── */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+  position: relative;
+}
+
+* {
+  box-sizing: border-box;
+}

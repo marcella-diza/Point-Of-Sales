@@ -323,4 +323,10 @@ body.dark-mode .select-box-native select {
   .chart-container {
     height: 220px;
   }
+
+  /* Fix scroll bablas */
+  .dashboard-container {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
 }

@@ -198,3 +198,35 @@
   opacity: 0.7;
   cursor: not-allowed;
 }
+
+@media (max-width: 640px) {
+  .login-container {
+    min-height: 100dvh; /* dynamic viewport height */
+    padding: 16px;
+    overflow: hidden;
+  }
+  
+  .login-card {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* ── Field validation ── */
+.field-error {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ef4444;
+}
+
+.input-wrapper input.input-error {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.04);
+}
+
+.input-wrapper input.input-error:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.08);
+}

@@ -5,6 +5,7 @@ const translations = {
     },
     language: "Language",
     theme: "Theme",
+    logout: "Logout",
     dashboard: {
       v1_enterprise: "v1.0 Enterprise",
       dashboard: "Dashboard",
@@ -16,7 +17,7 @@ const translations = {
       total_products: "TOTAL PRODUCTS",
       active_in_inventory: "Active in inventory",
       low_stock: "LOW STOCK",
-      items_running_low: "Items running low",
+      items_running_low: "Items running low / sold out",
       need_action: "Need Action",
       annual_sales_trend: "Annual Sales Trend",
       revenue_distribution: "Revenue distribution for",
@@ -214,6 +215,7 @@ const translations = {
     },
     language: "Bahasa",
     theme: "Tema",
+    logout: "Keluar",
     dashboard: {
       v1_enterprise: "v1.0 Perusahaan",
       dashboard: "Dasbor",
@@ -225,7 +227,7 @@ const translations = {
       total_products: "TOTAL PRODUK",
       active_in_inventory: "Aktif dalam inventaris",
       low_stock: "STOK TERBATAS",
-      items_running_low: "Item menipis",
+      items_running_low: "Barang menipis / terjual habis",
       need_action: "Perlu Tindakan",
       annual_sales_trend: "Tren Penjualan Tahunan",
       revenue_distribution: "Pembagian pendapatan untuk tahun",

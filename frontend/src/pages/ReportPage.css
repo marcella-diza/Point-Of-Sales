@@ -346,6 +346,17 @@ body.dark-mode .page-btn-active {
   .report-table { min-width: 680px; }
   .pagination { flex-direction: row; justify-content: space-between; align-items: center; padding: 14px 16px; }
   .pagination-info { font-size: 12px; }
+
+  .pagination-info { font-size: 12px; }  /* ← baris terakhir yang sudah ada */
+
+  /* ── TAMBAHKAN DI SINI ── */
+  .btn-view {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 10px !important;
+  }
 }
 
 
@@ -378,4 +389,25 @@ body.dark-mode .page-btn-active {
   .detail-meta-item:nth-last-child(-n+2) { border-bottom: none; }
   .detail-modal-header { padding: 16px 20px; }
   .detail-summary      { padding: 14px 20px; }
+
+  .detail-summary { padding: 14px 20px; }  /* ← baris terakhir yang sudah ada */
+
+  /* ── TAMBAHKAN DI SINI ── */
+  .report-table-scroll {
+    overflow-x: auto;
+    max-width: calc(100vw - 32px);
+    -webkit-overflow-scrolling: touch;
+  }
+  .report-table { min-width: 480px; }
+
+  /* View button sama ukurannya dengan edit/delete */
+  .btn-view {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 10px !important;
+  }
+
+
 }

@@ -25,6 +25,16 @@ const CAT_MAP = {
   dessert: 'Desserts'
 };
 
+const getCatLabel = (uiCategory, t) => {
+  const map = {
+    'Foods':    t.transaction.categories.foods,
+    'Drinks':   t.transaction.categories.drinks,
+    'Snacks':   t.transaction.categories.snacks,
+    'Desserts': t.transaction.categories.desserts,
+  };
+  return map[uiCategory] || uiCategory;
+};
+
 const toTitleCase = (str) => {
   if (!str) return '';
   return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
@@ -363,7 +373,7 @@ const TransactionPage = () => {
   // Responsive products per page: 8 desktop, 9 tablet, 6 mobile
   const getProductsPerPage = () => {
     if (window.innerWidth <= 640) return 6;
-    if (window.innerWidth <= 1024) return 9;
+    if (window.innerWidth <= 1024) return 12;
     return 8;
   };
   const [productsPerPage, setProductsPerPage] = useState(getProductsPerPage());
@@ -574,7 +584,7 @@ const TransactionPage = () => {
                       </div>
                       <div className="product-info">
                         <span className={`prod-cat-badge ${CAT_CLASS[uiCategory] || ''}`}>
-                          {uiCategory}
+                          {getCatLabel(uiCategory, t)}
                         </span>
                         <h4>{product.product_name}</h4>
                         <div className="product-meta">

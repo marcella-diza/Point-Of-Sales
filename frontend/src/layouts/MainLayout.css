@@ -113,9 +113,7 @@
   transition: background 0.15s;
 }
 
-.switcher-row:hover {
-  background: var(--hover-bg);
-}
+.switcher-row:hover { background: var(--hover-bg); }
 
 .switcher-label {
   display: flex;
@@ -149,24 +147,13 @@
   outline: none;
 }
 
-body.dark-mode .toggle-pill {
-    background: #334155;
-}
+body.dark-mode .toggle-pill { background: #334155; }
 
-.toggle-pill:focus-visible {
-  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.35);
-}
+.toggle-pill:focus-visible { box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.35); }
 
-/* Active = right side */
-.pill-right {
-  background: #3b82f6 !important;
-}
+.pill-right { background: #3b82f6 !important; }
+body.dark-mode .pill-right { background: #60a5fa !important; }
 
-body.dark-mode .pill-right {
-  background: #60a5fa !important;
-}
-
-/* Knob */
 .pill-knob {
   position: absolute;
   width: 20px;
@@ -180,11 +167,8 @@ body.dark-mode .pill-right {
   transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.pill-right .pill-knob {
-  left: calc(100% - 23px);
-}
+.pill-right .pill-knob { left: calc(100% - 23px); }
 
-/* Text labels EN / ID */
 .pill-text-left,
 .pill-text-right {
   position: absolute;
@@ -199,12 +183,9 @@ body.dark-mode .pill-right {
 .pill-text-left  { left: 6px; }
 .pill-text-right { right: 5px; }
 
-/* When pill-right (ID active) — left label turns white */
-.pill-right .pill-text-left { color: white; }
-/* When pill-left (EN active) — right label turns white */
-.pill-left .pill-text-right { color: white; }
+.pill-right .pill-text-left  { color: white; }
+.pill-left  .pill-text-right { color: white; }
 
-/* Icon labels Sun / Moon */
 .pill-icon-left,
 .pill-icon-right {
   position: absolute;
@@ -219,7 +200,6 @@ body.dark-mode .pill-right {
 .pill-right .pill-icon-left  { color: white; }
 .pill-left  .pill-icon-right { color: white; }
 
-/* Sidebar close button */
 .sidebar-close-btn {
   display: none;
   position: absolute;
@@ -243,7 +223,6 @@ body.dark-mode .pill-right {
   color: var(--text-primary);
 }
 
-/* Overlay */
 .sidebar-overlay {
   display: none;
   position: fixed;
@@ -325,9 +304,7 @@ body.dark-mode .pill-right {
   white-space: nowrap;
 }
 
-body.dark-mode .user-role {
-  color: #cbd5e1 !important;
-}
+body.dark-mode .user-role { color: #cbd5e1 !important; }
 
 .user-avatar {
   width: 36px;
@@ -345,7 +322,6 @@ body.dark-mode .user-role {
 body.dark-mode .user-avatar.avatar-active { box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.4); }
 .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-/* Popup */
 .user-popup {
   position: absolute;
   top: calc(100% + 10px);
@@ -401,9 +377,7 @@ body.dark-mode .user-avatar.avatar-active { box-shadow: 0 0 0 3px rgba(96, 165, 
   text-transform: capitalize;
 }
 
-.popup-badge-adjust {
-  margin-top: 4px;
-}
+.popup-badge-adjust { margin-top: 4px; }
 
 .user-avatar-initials {
   width: 38px;
@@ -463,9 +437,108 @@ body.dark-mode .user-avatar.avatar-active { box-shadow: 0 0 0 3px rgba(96, 165, 
   transition: background-color 0.3s ease;
 }
 
-.main-content {
-  padding: 32px;
+.main-content { padding: 32px; }
+
+/* ═══════════════════════════════════════
+   LOGOUT CONFIRM MODAL
+   ═══════════════════════════════════════ */
+.logout-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  animation: fadeIn 0.15s ease;
 }
+
+.logout-modal {
+  background: var(--card-bg, white);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 32px 28px 24px;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.14);
+  animation: popupFadeIn 0.2s ease;
+}
+
+.logout-modal-icon {
+  width: 60px;
+  height: 60px;
+  background: #fef2f2;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+body.dark-mode .logout-modal-icon {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.logout-modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary, #1a1a1a);
+  margin: 0;
+}
+
+.logout-modal-desc {
+  font-size: 13px;
+  color: var(--text-secondary, #6c757d);
+  text-align: center;
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.logout-modal-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.logout-btn-cancel {
+  flex: 1;
+  padding: 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #475569);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+
+.logout-btn-cancel:hover {
+  background: var(--hover-bg, #f1f5f9);
+}
+
+.logout-btn-confirm {
+  flex: 1;
+  padding: 11px;
+  background: #ef4444;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s;
+}
+
+.logout-btn-confirm:hover { background: #dc2626; }
 
 /* ═══════════════════════════════════════
    RESPONSIVE — TABLET ≤ 1024px
@@ -493,15 +566,16 @@ body.dark-mode .user-avatar.avatar-active { box-shadow: 0 0 0 3px rgba(96, 165, 
     justify-content: center;
   }
 
-  .header      { padding: 0 20px; }
+  .header       { padding: 0 20px; }
   .main-content { padding: 20px; }
 
   .user-info { display: flex; flex-direction: column; }
 
-  /* Switchers slightly compact on tablet */
   .toggle-pill { width: 48px; height: 24px; }
   .pill-knob   { width: 18px; height: 18px; }
   .pill-right .pill-knob { left: calc(100% - 21px); }
+
+  .logout-modal { max-width: 320px; padding: 28px 20px 20px; }
 }
 
 /* ═══════════════════════════════════════
@@ -531,4 +605,43 @@ body.dark-mode .user-avatar.avatar-active { box-shadow: 0 0 0 3px rgba(96, 165, 
   .pill-right .pill-knob { left: calc(100% - 21px); }
 
   .switcher-row { padding: 5px 6px; }
+
+  .logout-modal {
+    max-width: calc(100vw - 48px);
+    padding: 24px 18px 18px;
+    border-radius: 14px;
+  }
+
+  .logout-modal-title { font-size: 16px; }
+  .logout-modal-desc  { font-size: 12px; }
+  .logout-btn-cancel,
+  .logout-btn-confirm { padding: 10px; font-size: 13px; }
 }
+
+/* ═══════════════════════════════════════
+   IPHONE FIX
+   ═══════════════════════════════════════ */
+.sidebar {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+  flex-shrink: 0;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+html { overflow-x: hidden; }
+
+body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+.content-wrapper {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+.main-content { overflow-x: hidden; }

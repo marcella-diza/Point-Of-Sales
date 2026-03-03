@@ -64,9 +64,8 @@ func GetDashboard(c *gin.Context) {
 	// =========================
 	// PRODUCT SUMMARY (Global)
 	// =========================
-	config.DB.Model(&models.Product{}).Count(&totalProducts)
-	config.DB.Model(&models.Product{}).Where("stock > 0 AND stock <= 10").Count(&lowStock)
-	config.DB.Model(&models.Product{}).Where("stock = 0").Count(&outOfStock)
+	config.DB.Model(&models.Product{}).Where("stock > 0").Count(&totalProducts)  // produk yang masih ada stok
+	config.DB.Model(&models.Product{}).Where("stock <= 10").Count(&lowStock)     // low stock + out of stock (0-10)
 
 	// =========================
 	// CHART DATA (Selected Year)

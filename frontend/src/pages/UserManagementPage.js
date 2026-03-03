@@ -420,7 +420,7 @@ const UserManagementPage = () => {
                                   title="Edit"
                                   disabled={actionLoading}
                                 >
-                                  <Edit2 size={16} />
+                                  <Edit2 size={18} />
                                 </button>
                                 <button
                                   className="action-icon-btn delete"
@@ -428,7 +428,7 @@ const UserManagementPage = () => {
                                   title="Delete"
                                   disabled={actionLoading}
                                 >
-                                  <Trash2 size={16} />
+                                  <Trash2 size={18} />
                                 </button>
                               </div>
                             </td>
