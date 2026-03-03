@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { getProducts, createProduct, updateProduct, deleteProduct, IMAGE_BASE_URL } from '../services/api';
 import translations, { getLanguage } from '../utils/language';
 import { useTheme } from '../utils/ThemeContext';
-import Swal from 'sweetalert2';
+import AlertModal from '../components/AlertModal';
 import './InventoryPage.css';
 
 const ROWS_PER_PAGE = 5;
@@ -48,15 +48,17 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
   const [displayPrice, setDisplayPrice] = useState(
     product?.price ? product.price.toLocaleString('id-ID') : ''
   );
+  const [fieldErrors, setFieldErrors] = useState({ name: '', price: '', stock: '', image: '' });
   const fileInputRef = useRef(null);
 
-  const isFormValid = 
-    formData.name.trim() !== '' && 
-    formData.price > 0 && 
-    formData.category !== '' &&
-    preview !== null;
-
   if (!isOpen) return null;
+
+  const handleChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors(prev => ({ ...prev, [field]: '' }));
+    }
+  };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
@@ -72,6 +74,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
     reader.onloadend = () => {
       setPreview(reader.result);
       setFormData(prev => ({ ...prev, file: file }));
+      if (fieldErrors.image) setFieldErrors(prev => ({ ...prev, image: '' }));
     };
     reader.readAsDataURL(file);
   };
@@ -80,6 +83,35 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
     setPreview(null);
     setFormData(prev => ({ ...prev, image: null, file: null }));
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleInternalSave = () => {
+    const errs = { name: '', price: '', stock: '', image: '' };
+    let hasError = false;
+
+    if (!formData.name.trim()) {
+      errs.name = t.alerts.validation.product_name_required;
+      hasError = true;
+    }
+    if (formData.price <= 0) {
+      errs.price = t.alerts.validation.price_required;
+      hasError = true;
+    }
+    if (formData.stock < 0) {
+      errs.stock = t.alerts.validation.stock_required;
+      hasError = true;
+    }
+    if (!product && !formData.file && !formData.image) {
+      errs.image = t.alerts.validation.image_required;
+      hasError = true;
+    }
+
+    if (hasError) {
+      setFieldErrors(errs);
+      return;
+    }
+
+    onSave(formData);
   };
 
   return (
@@ -95,11 +127,11 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
         </div>
 
         <div className="inventory-modal-body">
-          <form className="inventory-modal-form">
+          <form className="inventory-modal-form" noValidate>
             <div className="input-group">
               <label>{t.inventory.product_image}</label>
               <div
-                className={`image-upload-area ${preview ? 'has-preview' : ''}`}
+                className={`image-upload-area ${preview ? 'has-preview' : ''} ${fieldErrors.image ? 'input-error' : ''}`}
                 onClick={() => !preview && fileInputRef.current?.click()}
               >
                 {preview ? (
@@ -114,15 +146,16 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                     </button>
                   </>
                 ) : (
-                    <div className="image-upload-placeholder">
-                      <div className="upload-icon-wrap">
-                        <Upload size={22} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
-                      </div>
-                      <span className="upload-main-text">{t.inventory.click_to_upload}</span>
-                      <span className="upload-sub-text">PNG, JPG, WEBP max 10MB</span>
+                  <div className="image-upload-placeholder">
+                    <div className="upload-icon-wrap">
+                      <Upload size={22} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
                     </div>
+                    <span className="upload-main-text">{t.inventory.click_to_upload}</span>
+                    <span className="upload-sub-text">PNG, JPG, WEBP max 10MB</span>
+                  </div>
                 )}
               </div>
+              {fieldErrors.image && <span className="field-error">{fieldErrors.image}</span>}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -139,10 +172,12 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={e => setFormData({ ...formData, name: e.target.value })}
+                  onChange={e => handleChange('name', e.target.value)}
                   placeholder="product name"
+                  className={fieldErrors.name ? 'input-error' : ''}
                 />
               </div>
+              {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
             </div>
 
             <div className="input-group">
@@ -151,7 +186,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                 <Tag size={18} className="input-icon" />
                 <select
                   value={formData.category}
-                  onChange={e => setFormData({ ...formData, category: e.target.value })}
+                  onChange={e => handleChange('category', e.target.value)}
                 >
                   {categories.map(cat => (
                     <option key={cat} value={cat}>{t.inventory.categories[cat.toLowerCase()] || cat}</option>
@@ -171,11 +206,12 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                     value={formData.stock}
                     onChange={e => {
                       const val = e.target.value.replace(/\D/g, '');
-                      setFormData({ ...formData, stock: val ? parseInt(val) : 0 });
+                      handleChange('stock', val ? parseInt(val) : 0);
                     }}
-                    className="no-spinner"
+                    className={`no-spinner ${fieldErrors.stock ? 'input-error' : ''}`}
                   />
                 </div>
+                {fieldErrors.stock && <span className="field-error">{fieldErrors.stock}</span>}
               </div>
               <div className="input-group">
                 <label>{t.inventory.price_label}</label>
@@ -189,24 +225,24 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                       const raw = e.target.value.replace(/\./g, '');
                       if (/^\d*$/.test(raw)) {
                         const num = parseInt(raw) || 0;
-                        setFormData({ ...formData, price: num });
+                        handleChange('price', num);
                         setDisplayPrice(num === 0 ? '' : num.toLocaleString('id-ID'));
                       }
                     }}
                     placeholder="0"
-                    className="no-spinner"
+                    className={`no-spinner ${fieldErrors.price ? 'input-error' : ''}`}
                   />
                 </div>
+                {fieldErrors.price && <span className="field-error">{fieldErrors.price}</span>}
               </div>
             </div>
           </form>
         </div>
 
         <div className="inventory-modal-footer">
-          <button 
-            className={`btn-add btn-full ${!isFormValid ? 'btn-disabled' : ''}`} 
-            onClick={() => isFormValid && onSave(formData)}
-            disabled={!isFormValid}
+          <button
+            className="btn-add btn-full"
+            onClick={handleInternalSave}
           >
             {product ? t.inventory.edit_product : t.inventory.add_new_product}
           </button>
@@ -219,16 +255,32 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
 /* ── Page ── */
 const InventoryPage = () => {
   const { isDarkMode } = useTheme();
-  const [inventory, setInventory]               = useState([]);
-  const [loading, setLoading]                   = useState(true);
-  const [actionLoading, setActionLoading]       = useState(false);
-  const [error, setError]                       = useState(null);
-  const [isModalOpen, setIsModalOpen]           = useState(false);
-  const [editingProduct, setEditingProduct]     = useState(null);
+  const [inventory, setInventory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [searchTerm, setSearchTerm]             = useState('');
-  const [currentPage, setCurrentPage]           = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [lang, setLangState] = useState(getLanguage());
+
+  // Alert Modal State
+  const [alertConfig, setAlertConfig] = useState({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: '',
+    confirmText: '',
+    cancelText: '',
+    showCancel: false,
+    onConfirm: null
+  });
+
+  const showAlert = (config) => {
+    setAlertConfig({ ...alertConfig, isOpen: true, ...config });
+  };
 
   useEffect(() => {
     const handleLangChange = () => setLangState(getLanguage());
@@ -266,8 +318,8 @@ const InventoryPage = () => {
   );
 
   const totalPages = Math.ceil(filtered.length / ROWS_PER_PAGE);
-  const startIdx   = (currentPage - 1) * ROWS_PER_PAGE;
-  const pageRows   = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
+  const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+  const pageRows = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
 
   const goTo = (page) => {
     if (page < 1 || page > totalPages) return;
@@ -277,7 +329,7 @@ const InventoryPage = () => {
   const handleSearch = (val) => { setSearchTerm(val); setCurrentPage(1); };
   const handleCategoryChange = (val) => { setSelectedCategory(val); setCurrentPage(1); };
 
-  const handleAdd  = () => { setEditingProduct(null); setIsModalOpen(true); };
+  const handleAdd = () => { setEditingProduct(null); setIsModalOpen(true); };
   const handleEdit = (product) => { setEditingProduct(product); setIsModalOpen(true); };
 
   const toTitleCase = (str) => {
@@ -301,28 +353,31 @@ const InventoryPage = () => {
       } else {
         await createProduct(formData);
       }
-      
+
       await fetchInventory();
       setIsModalOpen(false);
 
-      Swal.fire({
-        icon: 'success',
+      showAlert({
+        type: 'success',
         title: t.lang === 'EN' ? 'Success!' : 'Berhasil!',
-        text: t.lang === 'EN' 
+        message: t.lang === 'EN'
           ? `Product has been ${editingProduct ? 'updated' : 'created'} successfully.`
           : `Produk telah ${editingProduct ? 'diperbarui' : 'dibuat'} dengan sukses.`,
-        showConfirmButton: false,
-        timer: 1500,
-        background: isDarkMode ? 'var(--card-bg)' : '#fff',
-        color: isDarkMode ? '#fff' : '#545454',
-        iconColor: '#22c55e',
+        confirmText: t.alerts.ok
       });
     } catch (err) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Oops...',
-        text: err.message || 'Failed to save product',
-        confirmButtonColor: '#007bff'
+      let errorMessage = err.message || 'Failed to save product';
+
+      // Handle duplicates
+      if (errorMessage.includes('products_product_name_key')) {
+        errorMessage = t.alerts.duplicate.product_name;
+      }
+
+      showAlert({
+        type: 'error',
+        title: t.alerts.error,
+        message: errorMessage,
+        confirmText: t.alerts.ok
       });
     } finally {
       setActionLoading(false);
@@ -330,51 +385,42 @@ const InventoryPage = () => {
   };
 
   const handleDelete = async (id) => {
-    const result = await Swal.fire({
+    showAlert({
+      type: 'warning',
       title: t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
-      text: t.lang === 'EN' ? "You won't be able to revert this!" : "Anda tidak akan dapat mengembalikan ini!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6c757d',
-      confirmButtonText: t.lang === 'EN' ? 'Yes, delete it!' : 'Ya, hapus!',
-      background: isDarkMode ? 'var(--card-bg)' : '#fff',
-      color: isDarkMode ? '#fff' : '#545454',
-    });
+      message: t.lang === 'EN' ? "You won't be able to revert this!" : "Anda tidak akan dapat mengembalikan ini!",
+      showCancel: true,
+      confirmText: t.lang === 'EN' ? 'Delete' : 'Hapus',
+      cancelText: t.lang === 'EN' ? 'Cancel' : 'Batal',
+      onConfirm: async () => {
+        try {
+          setActionLoading(true);
+          await deleteProduct(id);
+          await fetchInventory();
 
-    if (result.isConfirmed) {
-      try {
-        setActionLoading(true);
-        await deleteProduct(id);
-        await fetchInventory();
-        
-        Swal.fire({
-          icon: 'success',
-          title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
-          text: t.lang === 'EN' ? 'Product has been deleted.' : 'Produk telah dihapus.',
-          showConfirmButton: false,
-          timer: 1500,
-          background: isDarkMode ? 'var(--card-bg)' : '#fff',
-          color: isDarkMode ? '#fff' : '#545454',
-        });
-      } catch (err) {
-        Swal.fire({
-          icon: 'error',
-          title: 'Error!',
-          text: err.message || 'Failed to delete product',
-          confirmButtonColor: '#007bff',
-          background: isDarkMode ? 'var(--card-bg)' : '#fff',
-          color: isDarkMode ? '#fff' : '#545454',
-        });
-      } finally {
-        setActionLoading(false);
+          showAlert({
+            type: 'success',
+            title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
+            message: t.lang === 'EN' ? 'Product has been deleted.' : 'Produk telah dihapus.',
+            confirmText: t.alerts.ok
+          });
+        } catch (err) {
+          showAlert({
+            type: 'error',
+            title: t.alerts.error,
+            message: err.message || 'Failed to delete product',
+            confirmText: t.alerts.ok
+          });
+        } finally {
+          setActionLoading(false);
+        }
       }
-    }
+    });
   };
 
   const getStockStatus = (stock) => {
     if (stock === 0) return { color: '#dc2626', label: t.inventory.out_of_stock, tag: 'tag-out' };
-    if (stock <= 10)  return { color: '#f97316', label: t.inventory.low_stock,    tag: 'tag-low' };
+    if (stock <= 10) return { color: '#f97316', label: t.inventory.low_stock, tag: 'tag-low' };
     return { color: '#22c55e', label: '', tag: '' };
   };
 
@@ -516,15 +562,15 @@ const InventoryPage = () => {
 
                           <td className="col-actions">
                             <div className="action-btns">
-                              <button 
-                                className="action-icon-btn" 
+                              <button
+                                className="action-icon-btn"
                                 onClick={() => handleEdit(item)}
                                 disabled={actionLoading}
                               >
                                 <Edit2 size={18} />
                               </button>
-                              <button 
-                                className="action-icon-btn delete" 
+                              <button
+                                className="action-icon-btn delete"
                                 onClick={() => handleDelete(item.id)}
                                 disabled={actionLoading}
                               >
@@ -591,6 +637,18 @@ const InventoryPage = () => {
         product={editingProduct}
         t={t}
         isDarkMode={isDarkMode}
+      />
+
+      <AlertModal
+        isOpen={alertConfig.isOpen}
+        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })}
+        onConfirm={alertConfig.onConfirm}
+        type={alertConfig.type}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        confirmText={alertConfig.confirmText}
+        cancelText={alertConfig.cancelText}
+        showCancel={alertConfig.showCancel}
       />
     </MainLayout>
   );

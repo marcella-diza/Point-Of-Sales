@@ -502,7 +502,6 @@ const TransactionPage = () => {
       setPayModalOpen(false);
       setCartOpen(false);
       setCart([]);
-      setShowToast(true);
       setReceiptModalOpen(true);
       setTimeout(() => setShowToast(false), 3000);
       fetchProducts();
@@ -755,8 +754,6 @@ const TransactionPage = () => {
         t={t}
         isDarkMode={isDarkMode}
       />
-
-      <SuccessToast show={showToast} t={t} />
 
       <ReceiptModal
         isOpen={receiptModalOpen}

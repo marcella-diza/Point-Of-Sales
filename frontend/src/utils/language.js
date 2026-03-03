@@ -37,17 +37,17 @@ const translations = {
         december: "December"
       },
       months_short: {
-        jan: "JAN", 
-        feb: "FEB", 
-        mar: "MAR", 
+        jan: "JAN",
+        feb: "FEB",
+        mar: "MAR",
         apr: "APR",
-        may: "MAY", 
-        jun: "JUN", 
-        jul: "JUL", 
+        may: "MAY",
+        jun: "JUN",
+        jul: "JUL",
         aug: "AUG",
-        sep: "SEP", 
-        oct: "OCT", 
-        nov: "NOV", 
+        sep: "SEP",
+        oct: "OCT",
+        nov: "NOV",
         dec: "DEC"
       }
     },
@@ -207,6 +207,30 @@ const translations = {
         success_subtitle: "Your password has been successfully reset. You can now log in with your new password.",
         continue_to_login: "Continue to Login"
       }
+    },
+    alerts: {
+      success: "Success!",
+      error: "Oops...",
+      warning: "Warning!",
+      confirm: "Are you sure?",
+      ok: "OK",
+      cancel: "Cancel",
+      delete: "Delete",
+      save: "Save",
+      validation: {
+        username_required: "Username is required",
+        email_required: "Email address is required",
+        product_name_required: "Product name is required",
+        category_required: "Category is required",
+        price_required: "Price must be greater than 0",
+        stock_required: "Stock is required",
+        image_required: "Product image is required"
+      },
+      duplicate: {
+        username: "Username already exists",
+        email: "Email address already exists",
+        product_name: "Product name already exists"
+      }
     }
   },
   ID: {
@@ -247,17 +271,17 @@ const translations = {
         december: "Desember"
       },
       months_short: {
-        jan: "JAN", 
-        feb: "FEB", 
-        mar: "MAR", 
+        jan: "JAN",
+        feb: "FEB",
+        mar: "MAR",
         apr: "APR",
-        may: "MEI", 
-        jun: "JUN", 
-        jul: "JUL", 
+        may: "MEI",
+        jun: "JUN",
+        jul: "JUL",
         aug: "AGU",
-        sep: "SEP", 
-        oct: "OKT", 
-        nov: "NOV", 
+        sep: "SEP",
+        oct: "OKT",
+        nov: "NOV",
         dec: "DES"
       }
     },
@@ -416,6 +440,30 @@ const translations = {
         success_title: "Reset Kata Sandi!",
         success_subtitle: "Kata sandi Anda telah berhasil direset. Anda sekarang dapat masuk dengan kata sandi baru Anda.",
         continue_to_login: "Lanjutkan ke Login"
+      }
+    },
+    alerts: {
+      success: "Berhasil!",
+      error: "Oops...",
+      warning: "Peringatan!",
+      confirm: "Apakah Anda yakin?",
+      ok: "OK",
+      cancel: "Batal",
+      delete: "Hapus",
+      save: "Simpan",
+      validation: {
+        username_required: "Nama pengguna wajib diisi",
+        email_required: "Alamat email wajib diisi",
+        product_name_required: "Nama produk wajib diisi",
+        category_required: "Kategori wajib diisi",
+        price_required: "Harga harus lebih besar dari 0",
+        stock_required: "Stok wajib diisi",
+        image_required: "Gambar produk wajib diunggah"
+      },
+      duplicate: {
+        username: "Nama pengguna sudah ada",
+        email: "Alamat email sudah ada",
+        product_name: "Nama produk sudah ada"
       }
     }
   }

@@ -1,0 +1,162 @@
+.alert-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+}
+
+.alert-modal {
+    background: var(--card-bg, white);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 32px 24px 24px;
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+.alert-close-btn {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+    padding: 4px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.alert-close-btn:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.alert-modal-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+}
+
+.alert-modal-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0 0 8px;
+    text-align: center;
+}
+
+.alert-modal-message {
+    font-size: 14px;
+    color: var(--text-secondary);
+    text-align: center;
+    margin: 0 0 24px;
+    line-height: 1.6;
+    padding: 0 10px;
+}
+
+.alert-modal-actions {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+}
+
+.alert-btn-confirm,
+.alert-btn-cancel {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.alert-btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.alert-btn-cancel:hover {
+    background: var(--hover-bg);
+}
+
+.alert-btn-confirm {
+    border: none;
+    color: white;
+}
+
+.alert-btn-success {
+    background: #22c55e;
+}
+
+.alert-btn-success:hover {
+    background: #16a34a;
+}
+
+.alert-btn-error {
+    background: #ef4444;
+}
+
+.alert-btn-error:hover {
+    background: #dc2626;
+}
+
+.alert-btn-warning {
+    background: #f59e0b;
+    color: white;
+}
+
+.alert-btn-warning:hover {
+    background: #d97706;
+}
+
+.alert-btn-confirm {
+    background: #3b82f6;
+}
+
+.alert-btn-confirm:hover {
+    background: #2563eb;
+}
+
+/* Dark Mode Overrides if needed beyond variables */
+body.dark-mode .alert-modal {
+    background: var(--card-bg);
+    border-color: rgba(255, 255, 255, 0.05);
+}
+
+@media (max-width: 480px) {
+    .alert-modal {
+        max-width: calc(100vw - 40px);
+        padding: 28px 20px 20px;
+    }
+
+    .alert-modal-title {
+        font-size: 18px;
+    }
+
+    .alert-modal-message {
+        font-size: 13px;
+    }
+}

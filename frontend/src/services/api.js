@@ -1,5 +1,5 @@
-const BASE_URL = 'http://192.168.1.14:8080/api'; //Disesuaikan Internet
-export const IMAGE_BASE_URL = 'http://192.168.1.14:8080/uploads/products'; //Disesuaikan Internet
+const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080/api';
+export const IMAGE_BASE_URL = process.env.REACT_APP_IMAGE_URL || 'http://localhost:8080/uploads/products';
 
 export const login = async (username, password) => {
   const response = await fetch(`${BASE_URL}/login`, {

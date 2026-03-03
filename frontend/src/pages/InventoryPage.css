@@ -794,3 +794,65 @@ body.dark-mode .input-group input::placeholder {
   }
   .inventory-table { min-width: 520px; }
 }
+/* -- Validation Styles (Login-style) -- */
+.field-error {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ef4444;
+}
+
+.input-error {
+  border-color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.04) !important;
+}
+
+.input-error:focus {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.08) !important;
+}
+
+body.dark-mode .input-error {
+  background-color: rgba(239, 68, 68, 0.1) !important;
+}
+
+
+/* -- Validation Styles (Login-style) -- */
+.field-error {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ef4444 !important;
+}
+
+.usermgmt-modal .input-group input.input-error,
+.usermgmt-modal .input-group select.input-error,
+.inventory-modal .input-group input.input-error,
+.inventory-modal .input-group select.input-error,
+.inventory-modal .image-upload-area.input-error {
+  border-color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.04) !important;
+}
+
+.usermgmt-modal .input-group input.input-error:focus,
+.usermgmt-modal .input-group select.input-error:focus,
+.inventory-modal .input-group input.input-error:focus,
+.inventory-modal .input-group select.input-error:focus {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.08) !important;
+}
+
+body.dark-mode .usermgmt-modal .input-group input.input-error,
+body.dark-mode .usermgmt-modal .input-group select.input-error,
+body.dark-mode .inventory-modal .input-group input.input-error,
+body.dark-mode .inventory-modal .input-group select.input-error,
+body.dark-mode .inventory-modal .image-upload-area.input-error {
+  background-color: rgba(239, 68, 68, 0.1) !important;
+  border-color: #ef4444 !important;
+}
+
+.image-upload-area.input-error {
+  border: 2px dashed #ef4444 !important;
+}

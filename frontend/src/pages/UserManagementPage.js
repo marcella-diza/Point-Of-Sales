@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { getUsers, createUser, updateUser, deleteUser } from '../services/api';
 import translations, { getLanguage } from '../utils/language';
 import { useTheme } from '../utils/ThemeContext';
-import Swal from 'sweetalert2';
+import AlertModal from '../components/AlertModal';
 import './UserManagementPage.css';
 
 const rowsPerPage = 5;
@@ -22,7 +22,37 @@ const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
       ? { ...user }
       : { username: '', email: '', role: 'Cashier', createdAt: '-' }
   );
+  const [fieldErrors, setFieldErrors] = useState({ username: '', email: '' });
+
   if (!isOpen) return null;
+
+  const handleChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors(prev => ({ ...prev, [field]: '' }));
+    }
+  };
+
+  const handleInternalSave = () => {
+    const errs = { username: '', email: '' };
+    let hasError = false;
+
+    if (!formData.username.trim()) {
+      errs.username = t.alerts.validation.username_required;
+      hasError = true;
+    }
+    if (!formData.email.trim()) {
+      errs.email = t.alerts.validation.email_required;
+      hasError = true;
+    }
+
+    if (hasError) {
+      setFieldErrors(errs);
+      return;
+    }
+
+    onSave(formData);
+  };
 
   return (
     <div className="modal-overlay">
@@ -37,7 +67,7 @@ const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
         </div>
 
         <div className="usermgmt-modal-body">
-          <form className="usermgmt-modal-form">
+          <form className="usermgmt-modal-form" noValidate>
 
             {/* Username */}
             <div className="input-group">
@@ -47,12 +77,13 @@ const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
                 <input
                   type="text"
                   value={formData.username}
-                  onChange={e => setFormData({ ...formData, username: e.target.value })}
+                  onChange={e => handleChange('username', e.target.value)}
                   placeholder="username"
                   disabled={!!user}
-                  className={user ? 'disabled-input' : ''}
+                  className={`${user ? 'disabled-input' : ''} ${fieldErrors.username ? 'input-error' : ''}`}
                 />
               </div>
+              {fieldErrors.username && <span className="field-error">{fieldErrors.username}</span>}
             </div>
 
             {/* Email */}
@@ -63,12 +94,13 @@ const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
                 <input
                   type="email"
                   value={formData.email}
-                  onChange={e => setFormData({ ...formData, email: e.target.value })}
+                  onChange={e => handleChange('email', e.target.value)}
                   placeholder="email@gmail.com"
                   disabled={!!user}
-                  className={user ? 'disabled-input' : ''}
+                  className={`${user ? 'disabled-input' : ''} ${fieldErrors.email ? 'input-error' : ''}`}
                 />
               </div>
+              {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
             </div>
 
             {/* Role */}
@@ -78,7 +110,7 @@ const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
                 <Shield size={18} className="input-icon" />
                 <select
                   value={formData.role}
-                  onChange={e => setFormData({ ...formData, role: e.target.value })}
+                  onChange={e => handleChange('role', e.target.value)}
                 >
                   {roles.map(r => <option key={r} value={r}>{t.user_mgmt.roles[r.toLowerCase()] || r}</option>)}
                 </select>
@@ -91,8 +123,7 @@ const UserModal = ({ isOpen, onClose, onSave, user, t, isDarkMode }) => {
         <div className="usermgmt-modal-footer">
           <button
             className="btn-add btn-full"
-            onClick={() => onSave(formData)}
-            disabled={!formData.username || !formData.email}
+            onClick={handleInternalSave}
           >
             {user ? t.user_mgmt.edit_user : t.user_mgmt.add_new_user}
           </button>
@@ -128,16 +159,32 @@ const UserManagementPage = () => {
     return AVATAR_COLORS[hash % AVATAR_COLORS.length];
   };
 
-  const [users, setUsers]                       = useState([]);
-  const [loading, setLoading]                   = useState(true);
-  const [actionLoading, setActionLoading]       = useState(false);
-  const [error, setError]                       = useState(null);
-  const [isModalOpen, setIsModalOpen]           = useState(false);
-  const [editingUser, setEditingUser]           = useState(null);
-  const [selectedRole, setSelectedRole]         = useState('All');
-  const [searchTerm, setSearchTerm]             = useState('');
-  const [currentPage, setCurrentPage]           = useState(1);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [selectedRole, setSelectedRole] = useState('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [lang, setLangState] = useState(getLanguage());
+
+  // Alert Modal State
+  const [alertConfig, setAlertConfig] = useState({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: '',
+    confirmText: '',
+    cancelText: '',
+    showCancel: false,
+    onConfirm: null
+  });
+
+  const showAlert = (config) => {
+    setAlertConfig({ ...alertConfig, isOpen: true, ...config });
+  };
 
   useEffect(() => {
     const handleLangChange = () => setLangState(getLanguage());
@@ -173,22 +220,22 @@ const UserManagementPage = () => {
   const filtered = users.filter(u =>
     (selectedRole === 'All' || u.role === selectedRole) &&
     ((u.username?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-     (u.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()))
+      (u.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()))
   );
 
   const totalPages = Math.ceil(filtered.length / rowsPerPage);
-  const startIdx   = (currentPage - 1) * rowsPerPage;
-  const pageRows   = filtered.slice(startIdx, startIdx + rowsPerPage);
+  const startIdx = (currentPage - 1) * rowsPerPage;
+  const pageRows = filtered.slice(startIdx, startIdx + rowsPerPage);
 
   const goTo = (page) => {
     if (page < 1 || page > totalPages) return;
     setCurrentPage(page);
   };
 
-  const handleSearch         = (val) => { setSearchTerm(val); setCurrentPage(1); };
-  const handleRoleChange     = (val) => { setSelectedRole(val); setCurrentPage(1); };
-  const handleAdd            = () => { setEditingUser(null); setIsModalOpen(true); };
-  const handleEdit           = (user) => { setEditingUser(user); setIsModalOpen(true); };
+  const handleSearch = (val) => { setSearchTerm(val); setCurrentPage(1); };
+  const handleRoleChange = (val) => { setSelectedRole(val); setCurrentPage(1); };
+  const handleAdd = () => { setEditingUser(null); setIsModalOpen(true); };
+  const handleEdit = (user) => { setEditingUser(user); setIsModalOpen(true); };
 
   const handleSave = async (data) => {
     try {
@@ -209,26 +256,29 @@ const UserManagementPage = () => {
       await fetchUsers();
       setIsModalOpen(false);
 
-      Swal.fire({
-        icon: 'success',
+      showAlert({
+        type: 'success',
         title: t.lang === 'EN' ? 'Success!' : 'Berhasil!',
-        text: t.lang === 'EN' 
+        message: t.lang === 'EN'
           ? `User has been ${editingUser ? 'updated' : 'created'} successfully.`
           : `Pengguna telah ${editingUser ? 'diperbarui' : 'dibuat'} dengan sukses.`,
-        showConfirmButton: false,
-        timer: 1500,
-        background: isDarkMode ? 'var(--card-bg)' : '#fff',
-        color: isDarkMode ? '#fff' : '#545454',
-        iconColor: '#22c55e',
+        confirmText: t.alerts.ok
       });
     } catch (err) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Oops...',
-        text: err.message || 'Failed to save user',
-        confirmButtonColor: '#007bff',
-        background: isDarkMode ? 'var(--card-bg)' : '#fff',
-        color: isDarkMode ? '#fff' : '#545454',
+      let errorMessage = err.message || 'Failed to save user';
+
+      // Handle duplicates
+      if (errorMessage.includes('users_user_name_key')) {
+        errorMessage = t.alerts.duplicate.username;
+      } else if (errorMessage.includes('users_email_key')) {
+        errorMessage = t.alerts.duplicate.email;
+      }
+
+      showAlert({
+        type: 'error',
+        title: t.alerts.error,
+        message: errorMessage,
+        confirmText: t.alerts.ok
       });
     } finally {
       setActionLoading(false);
@@ -236,53 +286,44 @@ const UserManagementPage = () => {
   };
 
   const handleDelete = async (id) => {
-    const result = await Swal.fire({
+    showAlert({
+      type: 'warning',
       title: t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
-      text: t.lang === 'EN' ? "This user will be permanently removed!" : "Pengguna ini akan dihapus secara permanen!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6c757d',
-      confirmButtonText: t.lang === 'EN' ? 'Yes, delete user!' : 'Ya, hapus pengguna!',
-      background: isDarkMode ? 'var(--card-bg)' : '#fff',
-      color: isDarkMode ? '#fff' : '#545454',
-    });
+      message: t.lang === 'EN' ? "This user will be permanently removed!" : "Pengguna ini akan dihapus secara permanen!",
+      showCancel: true,
+      confirmText: t.lang === 'EN' ? 'Delete' : 'Hapus',
+      cancelText: t.lang === 'EN' ? 'Cancel' : 'Batal',
+      onConfirm: async () => {
+        try {
+          setActionLoading(true);
+          await deleteUser(id);
+          await fetchUsers();
 
-    if (result.isConfirmed) {
-      try {
-        setActionLoading(true);
-        await deleteUser(id);
-        await fetchUsers();
-
-        Swal.fire({
-          icon: 'success',
-          title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
-          text: t.lang === 'EN' ? 'User has been removed successfully.' : 'Pengguna telah berhasil dihapus.',
-          showConfirmButton: false,
-          timer: 1500,
-          background: isDarkMode ? 'var(--card-bg)' : '#fff',
-          color: isDarkMode ? '#fff' : '#545454',
-        });
-      } catch (err) {
-        Swal.fire({
-          icon: 'error',
-          title: 'Error!',
-          text: err.message || 'Failed to delete user',
-          confirmButtonColor: '#007bff',
-          background: isDarkMode ? 'var(--card-bg)' : '#fff',
-          color: isDarkMode ? '#fff' : '#545454',
-        });
-      } finally {
-        setActionLoading(false);
+          showAlert({
+            type: 'success',
+            title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
+            message: t.lang === 'EN' ? 'User has been removed successfully.' : 'Pengguna telah berhasil dihapus.',
+            confirmText: t.alerts.ok
+          });
+        } catch (err) {
+          showAlert({
+            type: 'error',
+            title: t.alerts.error,
+            message: err.message || 'Failed to delete user',
+            confirmText: t.alerts.ok
+          });
+        } finally {
+          setActionLoading(false);
+        }
       }
-    }
+    });
   };
 
   const ROLE_STYLE = isDarkMode ? {
-    Admin:   { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171', icon: <Shield size={11} /> },
+    Admin: { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171', icon: <Shield size={11} /> },
     Cashier: { bg: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', icon: <User size={11} /> },
   } : {
-    Admin:   { bg: '#fef2f2', color: '#b91c1c', icon: <Shield size={11} /> },
+    Admin: { bg: '#fef2f2', color: '#b91c1c', icon: <Shield size={11} /> },
     Cashier: { bg: '#f0fdf4', color: '#15803d', icon: <User size={11} /> },
   };
 
@@ -483,6 +524,18 @@ const UserManagementPage = () => {
         user={editingUser}
         t={t}
         isDarkMode={isDarkMode}
+      />
+
+      <AlertModal
+        isOpen={alertConfig.isOpen}
+        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })}
+        onConfirm={alertConfig.onConfirm}
+        type={alertConfig.type}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        confirmText={alertConfig.confirmText}
+        cancelText={alertConfig.cancelText}
+        showCancel={alertConfig.showCancel}
       />
     </MainLayout>
   );
