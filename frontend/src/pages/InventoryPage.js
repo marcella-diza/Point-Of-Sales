@@ -38,7 +38,7 @@ const getImageUrl = (path) => {
 };
 
 /* ── Modal ── */
-const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
+const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowAlert }) => {
   const [formData, setFormData] = useState(
     product || { name: '', category: 'Foods', stock: 0, price: 0, image: null, file: null }
   );
@@ -64,9 +64,17 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      alert('Maximum file size is 10MB');
+    // FIX: max 5MB — gunakan AlertModal custom (bukan native alert)
+    if (file.size > 5 * 1024 * 1024) {
       e.target.value = '';
+      onShowAlert({
+        type: 'error',
+        title: t.lang === 'EN' ? 'File Too Large' : 'File Terlalu Besar',
+        message: t.lang === 'EN'
+          ? 'Maximum file size is 5MB. Please choose a smaller image.'
+          : 'Ukuran file maksimal adalah 5MB. Silakan pilih gambar yang lebih kecil.',
+        confirmText: t.lang === 'EN' ? 'OK' : 'OK',
+      });
       return;
     }
 
@@ -79,10 +87,24 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
     reader.readAsDataURL(file);
   };
 
-  const handleRemoveImage = () => {
-    setPreview(null);
-    setFormData(prev => ({ ...prev, image: null, file: null }));
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  // FIX: Tambah confirm popup sebelum remove gambar
+  const handleRemoveImage = (e) => {
+    e.stopPropagation();
+    onShowAlert({
+      type: 'warning',
+      title: t.lang === 'EN' ? 'Remove Image?' : 'Hapus Gambar?',
+      message: t.lang === 'EN'
+        ? 'Are you sure you want to remove the product image?'
+        : 'Apakah Anda yakin ingin menghapus gambar produk?',
+      showCancel: true,
+      confirmText: t.lang === 'EN' ? 'Remove' : 'Hapus',
+      cancelText: t.lang === 'EN' ? 'Cancel' : 'Batal',
+      onConfirm: () => {
+        setPreview(null);
+        setFormData(prev => ({ ...prev, image: null, file: null }));
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    });
   };
 
   const handleInternalSave = () => {
@@ -101,7 +123,8 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
       errs.stock = t.alerts.validation.stock_required;
       hasError = true;
     }
-    if (!product && !formData.file && !formData.image) {
+    // FIX: Saat edit, jika gambar sudah dihapus (preview null & tidak ada file baru), wajib upload gambar
+    if (!formData.file && !preview) {
       errs.image = t.alerts.validation.image_required;
       hasError = true;
     }
@@ -140,7 +163,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                     <button
                       type="button"
                       className="image-remove-btn"
-                      onClick={(e) => { e.stopPropagation(); handleRemoveImage(); }}
+                      onClick={handleRemoveImage}
                     >
                       <X size={14} /> {t.lang === 'EN' ? 'Remove' : 'Hapus'}
                     </button>
@@ -151,7 +174,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode }) => {
                       <Upload size={22} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
                     </div>
                     <span className="upload-main-text">{t.inventory.click_to_upload}</span>
-                    <span className="upload-sub-text">PNG, JPG, WEBP max 10MB</span>
+                    <span className="upload-sub-text">PNG, JPG, WEBP max 5MB</span>
                   </div>
                 )}
               </div>
@@ -266,8 +289,8 @@ const InventoryPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [lang, setLangState] = useState(getLanguage());
 
-  // Alert Modal State
-  const [alertConfig, setAlertConfig] = useState({
+  // FIX: Pisahkan default alert config sebagai konstanta
+  const defaultAlertConfig = {
     isOpen: false,
     type: 'info',
     title: '',
@@ -276,10 +299,22 @@ const InventoryPage = () => {
     cancelText: '',
     showCancel: false,
     onConfirm: null
-  });
+  };
 
+  const [alertConfig, setAlertConfig] = useState(defaultAlertConfig);
+
+  // FIX: showAlert tidak menggunakan alertConfig lama sebagai base (hindari stale closure)
   const showAlert = (config) => {
-    setAlertConfig({ ...alertConfig, isOpen: true, ...config });
+    setAlertConfig({
+      ...defaultAlertConfig,
+      isOpen: true,
+      ...config
+    });
+  };
+
+  // FIX: closeAlert reset ke default bersih, bukan spread state lama
+  const closeAlert = () => {
+    setAlertConfig(defaultAlertConfig);
   };
 
   useEffect(() => {
@@ -384,7 +419,11 @@ const InventoryPage = () => {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = (id) => {
+    // Cari product untuk mendapatkan path gambarnya (untuk dihapus di backend)
+    const productToDelete = inventory.find(item => item.id === id);
+    const imagePath = productToDelete?.image || null;
+
     showAlert({
       type: 'warning',
       title: t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
@@ -392,10 +431,14 @@ const InventoryPage = () => {
       showCancel: true,
       confirmText: t.lang === 'EN' ? 'Delete' : 'Hapus',
       cancelText: t.lang === 'EN' ? 'Cancel' : 'Batal',
+      // FIX: onConfirm hanya set callback delete — closeAlert dipanggil dari AlertModal,
+      // tidak ada side-effect showAlert lain yang memicu re-open
       onConfirm: async () => {
+        closeAlert(); // tutup dulu
         try {
           setActionLoading(true);
-          await deleteProduct(id);
+          // Pass imagePath agar backend juga hapus file gambar dari folder uploads/products
+          await deleteProduct(id, imagePath);
           await fetchInventory();
 
           showAlert({
@@ -637,11 +680,13 @@ const InventoryPage = () => {
         product={editingProduct}
         t={t}
         isDarkMode={isDarkMode}
+        onShowAlert={showAlert}
       />
 
+      {/* FIX: gunakan closeAlert yang bersih, bukan spread state lama */}
       <AlertModal
         isOpen={alertConfig.isOpen}
-        onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })}
+        onClose={closeAlert}
         onConfirm={alertConfig.onConfirm}
         type={alertConfig.type}
         title={alertConfig.title}

@@ -44,7 +44,7 @@ function App() {
         <Route 
           path="/report" 
           element={
-            <ProtectedRoute allowedRoles={['admin']}>
+            <ProtectedRoute allowedRoles={['admin', 'cashier']}>
               <ReportPage />
             </ProtectedRoute>
           } 

@@ -10,7 +10,7 @@ import { motion } from 'framer-motion';
 import { getReports, getReportSummary } from '../services/api';
 import translations, { getLanguage } from '../utils/language';
 import { useTheme } from '../utils/ThemeContext';
-import * as XLSX from 'xlsx';
+import * as XLSX from 'xlsx-js-style';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import './ReportPage.css';
@@ -251,7 +251,6 @@ const ReportPage = () => {
 
   const availableYears = [...new Set(reports.map(r => new Date(r.created_at).getFullYear()))].sort((a,b) => b-a);
   
-  // Logic to ensure current month is always available
   const now = new Date();
   const currentMonthNum = now.getMonth() + 1;
   const currentYearNum = now.getFullYear();
@@ -277,20 +276,186 @@ const ReportPage = () => {
       setSelectedMonth(monthsInNewYear.sort((a,b) => b-a)[0] || 1);
   };
 
+  /* ─────────────────────────────────────────────────────────────────
+     EXPORT EXCEL — struktur & tampilan sama seperti PDF
+  ───────────────────────────────────────────────────────────────── */
   const handleExportExcel = () => {
     if (searchFiltered.length === 0) return;
-    const data = searchFiltered.map((item, idx) => ({
-      No: idx + 1, OrderCode: item.invoice_number,
-      Customer: item.customer_name || '-', Total: item.total,
-      Payment: item.payment_method.toUpperCase(),
-      CreatedBy: item.user?.user_name || 'System',
-      DateTime: item.created_at.replace('T', ' ').replace(/\..+/, '')
-    }));
-    const ws = XLSX.utils.json_to_sheet(data);
+
+    const monthLabel = monthNames[selectedMonth - 1];
+
+    // ── Style helpers ─────────────────────────────────────────────
+    const styleTitle = {
+      font: { name: 'Arial', bold: true, sz: 16, color: { rgb: '1E293B' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+    };
+    const stylePeriod = {
+      font: { name: 'Arial', sz: 12, color: { rgb: '6366F1' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+    };
+    const styleSummaryLabel = {
+      font: { name: 'Arial', bold: true, sz: 10, color: { rgb: '64748B' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+    };
+    const styleSummaryValue = {
+      font: { name: 'Arial', bold: true, sz: 10, color: { rgb: '1E293B' } },
+      alignment: { horizontal: 'left', vertical: 'center' },
+    };
+    const styleHeader = {
+      font: { name: 'Arial', bold: true, sz: 10, color: { rgb: 'FFFFFF' } },
+      fill: { fgColor: { rgb: '6366F1' } },
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+      border: {
+        top:    { style: 'thin', color: { rgb: '4F46E5' } },
+        bottom: { style: 'thin', color: { rgb: '4F46E5' } },
+        left:   { style: 'thin', color: { rgb: '4F46E5' } },
+        right:  { style: 'thin', color: { rgb: '4F46E5' } },
+      },
+    };
+    const styleDataEven = {
+      font: { name: 'Arial', sz: 10, color: { rgb: '1E293B' } },
+      fill: { fgColor: { rgb: 'F8FAFC' } },
+      alignment: { vertical: 'center' },
+      border: {
+        top:    { style: 'thin', color: { rgb: 'E2E8F0' } },
+        bottom: { style: 'thin', color: { rgb: 'E2E8F0' } },
+        left:   { style: 'thin', color: { rgb: 'E2E8F0' } },
+        right:  { style: 'thin', color: { rgb: 'E2E8F0' } },
+      },
+    };
+    const styleDataOdd = {
+      ...styleDataEven,
+      fill: { fgColor: { rgb: 'FFFFFF' } },
+    };
+    const styleDataCenter = (isEven) => ({
+      ...(isEven ? styleDataEven : styleDataOdd),
+      alignment: { horizontal: 'center', vertical: 'center' },
+    });
+    const styleDataRight = (isEven) => ({
+      ...(isEven ? styleDataEven : styleDataOdd),
+      alignment: { horizontal: 'right', vertical: 'center' },
+      font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '1E293B' } },
+    });
+    const styleDataCode = (isEven) => ({
+      ...(isEven ? styleDataEven : styleDataOdd),
+      font: { name: 'Courier New', sz: 10, bold: true, color: { rgb: '6366F1' } },
+    });
+
+    // ── Build aoa (array of arrays) ───────────────────────────────
+    // Row 1: Title
+    // Row 2: Period
+    // Row 3: blank
+    // Row 4: Total Revenue label | value
+    // Row 5: Products Sold label | value
+    // Row 6: Transactions label | value
+    // Row 7: blank
+    // Row 8: Column headers
+    // Row 9+: Data
+
+    const HEADER_ROW = 8; // 1-indexed
+    const DATA_START = 9;
+
+    const aoa = [];
+    // R1 title
+    aoa.push([{ v: t.report.sales_report, s: styleTitle }, '', '', '', '', '', '']);
+    // R2 period
+    aoa.push([{ v: `${monthLabel} ${selectedYear}`, s: stylePeriod }, '', '', '', '', '', '']);
+    // R3 blank
+    aoa.push(['', '', '', '', '', '', '']);
+    // R4-R6 summary stats
+    const summaryLabelEN = t.lang === 'EN';
+    aoa.push([
+      { v: summaryLabelEN ? 'TOTAL REVENUE' : 'TOTAL PENDAPATAN', s: styleSummaryLabel },
+      { v: formatRupiah(totalRevAgg), s: styleSummaryValue },
+      '', '', '', '', ''
+    ]);
+    aoa.push([
+      { v: summaryLabelEN ? 'PRODUCTS SOLD' : 'PRODUK TERJUAL', s: styleSummaryLabel },
+      { v: `${productsAgg} ${t.report.items}`, s: styleSummaryValue },
+      '', '', '', '', ''
+    ]);
+    aoa.push([
+      { v: t.report.transactions.toUpperCase(), s: styleSummaryLabel },
+      { v: String(dateFiltered.length), s: styleSummaryValue },
+      '', '', '', '', ''
+    ]);
+    // R7 blank
+    aoa.push(['', '', '', '', '', '', '']);
+    // R8 headers
+    const colLabels = [
+      'No',
+      t.report.table.order_code,
+      t.report.table.customer_name,
+      t.report.table.total_price,
+      t.report.table.payment_method,
+      t.report.table.created_by,
+      t.report.table.date_time,
+    ];
+    aoa.push(colLabels.map(label => ({ v: label, s: styleHeader })));
+
+    // R9+ data rows
+    searchFiltered.forEach((item, idx) => {
+      const isEven = idx % 2 === 0;
+      const rawDt = item.created_at || '';
+      const dMatch = String(rawDt).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      const dateStr = dMatch ? `${dMatch[3]}-${dMatch[2]}-${dMatch[1]}` : '-';
+      const tMatch = String(rawDt).match(/[T ](\d{2}):(\d{2})/);
+      const timeStr = tMatch ? `${tMatch[1]}:${tMatch[2]}` : '';
+      const dtStr = timeStr ? `${dateStr} ${timeStr}` : dateStr;
+      const payLabel = item.payment_method === 'cash'
+        ? t.report.methods.cash
+        : t.report.methods.qris;
+
+      aoa.push([
+        { v: idx + 1,                                     s: styleDataCenter(isEven) },
+        { v: item.invoice_number,                         s: styleDataCode(isEven)   },
+        { v: toTitleCase(item.customer_name) || '-',      s: isEven ? styleDataEven : styleDataOdd },
+        { v: formatRupiah(item.total),                    s: styleDataRight(isEven)  },
+        { v: payLabel,                                    s: styleDataCenter(isEven) },
+        { v: item.user?.user_name || 'System',            s: isEven ? styleDataEven : styleDataOdd },
+        { v: dtStr,                                       s: isEven ? styleDataEven : styleDataOdd },
+      ]);
+    });
+
+    // ── Create worksheet ──────────────────────────────────────────
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    // Column widths
+    ws['!cols'] = [
+      { wch: 5  },  // No
+      { wch: 14 },  // Order Code
+      { wch: 20 },  // Customer
+      { wch: 18 },  // Total
+      { wch: 12 },  // Payment
+      { wch: 18 },  // Created By
+      { wch: 20 },  // Date Time
+    ];
+
+    // Row heights
+    ws['!rows'] = [
+      { hpt: 28 }, // R1 title
+      { hpt: 20 }, // R2 period
+      { hpt: 8  }, // R3 blank
+      { hpt: 18 }, // R4 summary
+      { hpt: 18 }, // R5 summary
+      { hpt: 18 }, // R6 summary
+      { hpt: 8  }, // R7 blank
+      { hpt: 22 }, // R8 header
+    ];
+
+    // Merge title and period across all 7 columns
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
+    ];
+
+    // ── Append & save ─────────────────────────────────────────────
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, t.report.sales_report);
-    XLSX.writeFile(wb, `Sales_Report_${monthNames[selectedMonth-1]}_${selectedYear}.xlsx`);
+    XLSX.writeFile(wb, `Sales_Report_${monthLabel}_${selectedYear}.xlsx`);
   };
+
+  /* ─────────────────────────────────────────────────────────────── */
 
   const handleExportPDF = () => {
     if (searchFiltered.length === 0) return;
@@ -345,8 +510,6 @@ const ReportPage = () => {
 
         {/* ── Controls ── */}
         <div className="report-controls-row">
-
-          {/* Search */}
           <div className="search-wrapper">
             <Search size={18} className="search-icon" />
             <input
@@ -357,7 +520,6 @@ const ReportPage = () => {
             />
           </div>
 
-          {/* Month + Year — grouped for responsive layout */}
           <div className="report-filters-row">
             <div className="select-box-native">
               <select value={selectedMonth} onChange={e => { setSelectedMonth(e.target.value); setCurrentPage(1); }}>
@@ -378,7 +540,6 @@ const ReportPage = () => {
             </div>
           </div>
 
-          {/* Export */}
           <div className="export-btns">
             <button className="btn-export excel" onClick={handleExportExcel} disabled={searchFiltered.length === 0}>
               <FileSpreadsheet size={16} /> {t.report.export} Excel
@@ -391,7 +552,6 @@ const ReportPage = () => {
 
         {/* ── Table ── */}
         <div className="card report-table-card">
-          {/* Scroll wrapper activated on tablet/mobile */}
           <div className="report-table-scroll">
             <table className="report-table">
               <thead>

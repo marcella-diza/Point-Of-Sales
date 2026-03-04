@@ -721,3 +721,12 @@ body.dark-mode .inventory-modal .image-upload-area.input-error {
 .image-upload-area.input-error {
   border: 2px dashed #ef4444 !important;
 }
+
+/* ── Input hint text ── */
+.input-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-style: italic;
+}

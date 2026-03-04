@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 	"regexp"
+	"strings"
 
 	"backend/config"
 	"backend/models"
@@ -35,11 +36,18 @@ func GetUserByID(c *gin.Context) {
 }
 
 func CreateUser(c *gin.Context) {
-
 	var user models.User
 
 	if err := c.ShouldBindJSON(&user); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Validate @gmail.com
+	if !isValidGmail(user.Email) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Email must use @gmail.com",
+		})
 		return
 	}
 
@@ -64,23 +72,8 @@ func CreateUser(c *gin.Context) {
 		return
 	}
 
-	// kosongkan password sebelum kirim response
 	user.Password = ""
-
 	c.JSON(http.StatusCreated, user)
-}
-
-func validatePassword(password string) bool {
-	if len(password) < 8 {
-		return false
-	}
-
-	hasUpper := regexp.MustCompile(`[A-Z]`).MatchString(password)
-	hasLower := regexp.MustCompile(`[a-z]`).MatchString(password)
-	hasNumber := regexp.MustCompile(`[0-9]`).MatchString(password)
-	hasSymbol := regexp.MustCompile(`[^A-Za-z0-9]`).MatchString(password)
-
-	return hasUpper && hasLower && hasNumber && hasSymbol
 }
 
 func DeleteUser(c *gin.Context) {
@@ -121,16 +114,25 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 
-	// Update fields if provided
 	if req.UserName != "" {
 		user.UserName = req.UserName
 	}
+
+	// Validate email if provided
 	if req.Email != "" {
+		if !isValidGmail(req.Email) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Email must use @gmail.com",
+			})
+			return
+		}
 		user.Email = req.Email
 	}
+
 	if req.Role != "" {
 		user.Role = req.Role
 	}
+
 	if req.Password != "" {
 		if !validatePassword(req.Password) {
 			c.JSON(http.StatusBadRequest, gin.H{
@@ -147,8 +149,27 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 
-	// kosongkan password sebelum kirim response
 	user.Password = ""
-
 	c.JSON(http.StatusOK, user)
+}
+
+// ── Helpers ──
+
+func isValidGmail(email string) bool {
+	email = strings.TrimSpace(email)
+	matched, _ := regexp.MatchString(`(?i)^[a-zA-Z0-9._%+\-]+@gmail\.com$`, email)
+	return matched
+}
+
+func validatePassword(password string) bool {
+	if len(password) < 8 {
+		return false
+	}
+
+	hasUpper  := regexp.MustCompile(`[A-Z]`).MatchString(password)
+	hasLower  := regexp.MustCompile(`[a-z]`).MatchString(password)
+	hasNumber := regexp.MustCompile(`[0-9]`).MatchString(password)
+	hasSymbol := regexp.MustCompile(`[^A-Za-z0-9]`).MatchString(password)
+
+	return hasUpper && hasLower && hasNumber && hasSymbol
 }

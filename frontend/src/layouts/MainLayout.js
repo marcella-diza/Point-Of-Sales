@@ -118,7 +118,7 @@ const Sidebar = ({ isOpen, onClose }) => {
   const allItems = [
     { name: t.dashboard.dashboard,         icon: <LayoutGrid size={20} />, path: '/dashboard',       roles: ['admin', 'cashier'] },
     { name: t.transaction.transaction,     icon: <FileText size={20} />,   path: '/transaction',     roles: ['admin', 'cashier'] },
-    { name: t.report.report,               icon: <BarChart2 size={20} />,  path: '/report',          roles: ['admin'] },
+    { name: t.report.report,               icon: <BarChart2 size={20} />,  path: '/report',          roles: ['admin', 'cashier'] },
     { name: t.inventory.inventory,         icon: <Box size={20} />,        path: '/inventory',       roles: ['admin'] },
     { name: t.user_mgmt.user_management,   icon: <Users size={20} />,      path: '/user-management', roles: ['admin'] },
   ];

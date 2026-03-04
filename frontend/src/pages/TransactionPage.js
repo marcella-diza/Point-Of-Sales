@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User, Loader2, AlertCircle, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getProducts, createTransaction, IMAGE_BASE_URL } from '../services/api';
 import translations, { getLanguage } from '../utils/language';
 import { useTheme } from '../utils/ThemeContext';
 import './TransactionPage.css';
+import { jsPDF } from 'jspdf';
 
 const getImageUrl = (path) => {
   if (!path) return null;
@@ -16,7 +17,6 @@ const getImageUrl = (path) => {
 };
 
 const categories = ['All', 'Foods', 'Drinks', 'Snacks', 'Desserts'];
-const PAYMENT_METHODS = ['Cash', 'QRIS'];
 
 const CAT_MAP = {
   food: 'Foods',
@@ -45,8 +45,32 @@ const formatRupiah = (value) => 'Rp ' + Math.floor(value || 0).toLocaleString('i
 const CAT_CLASS = {
   Foods: 'cat-makanan',
   Drinks: 'cat-minuman',
-  Snacks:   'cat-snack',
-  Desserts:  'cat-desert',
+  Snacks: 'cat-snack',
+  Desserts: 'cat-desert',
+};
+
+/* ── Custom Alert Popup ── */
+const AlertPopup = ({ isOpen, title, message, onClose, lang }) => {
+  if (!isOpen) return null;
+  return (
+    <div className="alert-popup-overlay" onClick={onClose}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="alert-popup"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="alert-popup-icon">
+          <AlertTriangle size={26} color="#f59e0b" />
+        </div>
+        <h4 className="alert-popup-title">{title}</h4>
+        <p className="alert-popup-message">{message}</p>
+        <button className="alert-popup-btn" onClick={onClose}>
+          {lang === 'ID' ? 'Oke' : 'OK'}
+        </button>
+      </motion.div>
+    </div>
+  );
 };
 
 /* ── Payment Modal ── */
@@ -67,6 +91,14 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
     setAmountStr(raw ? parseInt(raw).toLocaleString('id-ID') : '');
   };
 
+  // FIX: Customer name — hanya huruf (a-z, A-Z) dan spasi
+  const handleCustomerNameChange = (e) => {
+    const val = e.target.value;
+    // Izinkan huruf (termasuk huruf beraksent), spasi — tolak angka & simbol
+    const filtered = val.replace(/[^a-zA-ZÀ-ÿ\s]/g, '');
+    setCustomerName(filtered);
+  };
+
   const handleConfirm = () => {
     if (!canPay) return;
     onConfirm({ method, paid, change, customerName });
@@ -81,6 +113,8 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
     setCustomerName('');
     onClose();
   };
+
+  const lang = t.lang;
 
   return (
     <div className="modal-overlay">
@@ -171,7 +205,9 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
                   </div>
                   {paid > 0 && !isAmountSufficient && (
                     <span className="pay-error-hint">
-                      Amount is less than total by {formatRupiah(total - paid)}
+                      {lang === 'ID'
+                        ? `Jumlahnya kurang dari total sebesar ${formatRupiah(total - paid)}`
+                        : `Amount is less than total by ${formatRupiah(total - paid)}`}
                     </span>
                   )}
                 </div>
@@ -198,11 +234,12 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
               <label>{t.transaction.customer_name}</label>
               <div className="pay-name-wrap">
                 <User size={15} className="pay-name-icon" />
+                {/* FIX: pakai handleCustomerNameChange — hanya terima huruf */}
                 <input
                   type="text"
                   placeholder={t.transaction.input_customer_name}
                   value={customerName}
-                  onChange={e => setCustomerName(e.target.value)}
+                  onChange={handleCustomerNameChange}
                 />
               </div>
             </div>
@@ -228,104 +265,212 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
 const ReceiptModal = ({ isOpen, onClose, data, t }) => {
   if (!isOpen || !data) return null;
 
+  // Cetak struk sebagai PDF 80mm langsung — tidak lewat dialog print Chrome
   const handlePrint = () => {
-    window.print();
+    const isEN = t.lang === 'EN';
+    const formatRp = (v) => 'Rp ' + Math.floor(v || 0).toLocaleString('id-ID');
+
+    // Ukuran kertas thermal 80mm, tinggi dihitung otomatis dari konten
+    const pageW = 80;   // mm
+    const margin = 5;   // mm kiri & kanan
+    const contentW = pageW - margin * 2;
+    const lineH  = 4.5; // mm per baris normal
+    const smallH = 3.8; // mm per baris kecil
+
+    // ── Hitung tinggi halaman dari jumlah item ──────────────────
+    const itemCount  = data.items.length;
+    const pageH = 20                    // header
+                + 18                   // info (date/customer/payment)
+                + itemCount * 11       // setiap item: nama + harga (2 baris)
+                + 28                   // total section
+                + 20;                  // footer
+
+    const doc = new jsPDF({
+      unit: 'mm',
+      format: [pageW, pageH],
+      orientation: 'portrait',
+    });
+
+    let y = margin;
+
+    // ── Helper functions ─────────────────────────────────────────
+    const center = (text, yPos, size = 9, bold = false) => {
+      doc.setFontSize(size);
+      doc.setFont('courier', bold ? 'bold' : 'normal');
+      doc.text(text, pageW / 2, yPos, { align: 'center' });
+    };
+    const row = (left, right, yPos, size = 8, bold = false) => {
+      doc.setFontSize(size);
+      doc.setFont('courier', bold ? 'bold' : 'normal');
+      doc.text(String(left),  margin, yPos);
+      doc.text(String(right), pageW - margin, yPos, { align: 'right' });
+    };
+    const dashedLine = (yPos) => {
+      doc.setLineDashPattern([1, 1], 0);
+      doc.setLineWidth(0.2);
+      doc.line(margin, yPos, pageW - margin, yPos);
+      doc.setLineDashPattern([], 0);
+    };
+    const solidLine = (yPos) => {
+      doc.setLineDashPattern([], 0);
+      doc.setLineWidth(0.4);
+      doc.line(margin, yPos, pageW - margin, yPos);
+    };
+
+    // ── Header ───────────────────────────────────────────────────
+    center('POS ANTIGRAVITY', y + 5, 13, true);
+    center('E-Mart Tower, Lantai 10', y + 10, 8);
+    center('Jakarta, Indonesia', y + 14, 8);
+    y += 17;
+    solidLine(y); y += 3;
+
+    // ── Info ─────────────────────────────────────────────────────
+    row(isEN ? 'Date:' : 'Tanggal:', data.date, y, 8); y += lineH;
+    row(isEN ? 'Customer:' : 'Pelanggan:', data.customerName, y, 8); y += lineH;
+    row(isEN ? 'Payment:' : 'Pembayaran:', data.method, y, 8); y += lineH;
+    dashedLine(y); y += 3;
+
+    // ── Items ────────────────────────────────────────────────────
+    data.items.forEach(item => {
+      // Baris 1: nama + qty
+      doc.setFontSize(8.5);
+      doc.setFont('courier', 'bold');
+      // Potong nama jika terlalu panjang
+      const maxNameW = contentW - 8;
+      let name = item.name;
+      while (doc.getTextWidth(name) > maxNameW && name.length > 1) {
+        name = name.slice(0, -1);
+      }
+      if (name !== item.name) name += '.';
+      doc.text(name, margin, y);
+      doc.text(`x${item.qty}`, pageW - margin, y, { align: 'right' });
+      y += smallH;
+
+      // Baris 2: harga satuan + subtotal (indent)
+      doc.setFontSize(7.5);
+      doc.setFont('courier', 'normal');
+      doc.text(formatRp(item.price), margin + 3, y);
+      doc.text(formatRp(item.price * item.qty), pageW - margin, y, { align: 'right' });
+      y += lineH;
+    });
+
+    dashedLine(y); y += 3;
+
+    // ── Totals ───────────────────────────────────────────────────
+    row('Subtotal', formatRp(data.subtotal), y, 8); y += lineH;
+    row(`${isEN ? 'Tax' : 'Pajak'} (10%)`, formatRp(data.tax), y, 8); y += lineH;
+    dashedLine(y); y += 3;
+    row('TOTAL', formatRp(data.total), y, 10, true); y += lineH + 1;
+    dashedLine(y); y += 3;
+
+    // ── Payment ──────────────────────────────────────────────────
+    row(isEN ? 'Amount Paid:' : 'Dibayar:', formatRp(data.paid), y, 8); y += lineH;
+    row(isEN ? 'Change:' : 'Kembalian:', formatRp(data.change), y, 8); y += lineH;
+    solidLine(y); y += 4;
+
+    // ── Footer ───────────────────────────────────────────────────
+    center(isEN ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian!', y, 8, true);
+    y += lineH;
+    center(isEN ? 'Please come again' : 'Datang kembali ya', y, 7.5);
+
+    // ── Save PDF ─────────────────────────────────────────────────
+    doc.save(`Receipt_${data.date.replace(/[: ]/g, '-')}.pdf`);
   };
 
   return (
     <div className="modal-overlay receipt-overlay">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="receipt-modal-container"
-      >
-        <div className="receipt-paper" id="printable-receipt">
-          <div className="receipt-header">
-            <h3>POS ANTIGRAVITY</h3>
-            <p>E-Mart Tower, Lantai 10</p>
-            <p>Jakarta, Indonesia</p>
-            <div className="receipt-divider-thick" />
-          </div>
-
-          <div className="receipt-info">
-            <div className="info-row">
-              <span>{t.lang === 'EN' ? 'Date' : 'Tanggal'}:</span>
-              <span>{data.date}</span>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="receipt-modal-container"
+        >
+          <div className="receipt-paper" id="printable-receipt">
+            <div className="receipt-header">
+              <h3>POS ANTIGRAVITY</h3>
+              <p>E-Mart Tower, Lantai 10</p>
+              <p>Jakarta, Indonesia</p>
+              <div className="receipt-divider-thick" />
             </div>
-            <div className="info-row">
-              <span>{t.transaction.customer_name}:</span>
-              <span>{data.customerName}</span>
-            </div>
-            <div className="info-row">
-              <span>{t.transaction.payment_method}:</span>
-              <span>{data.method}</span>
-            </div>
-          </div>
 
-          <div className="receipt-divider" />
-
-          <div className="receipt-items">
-            {data.items.map((item, idx) => (
-              <div key={idx} className="receipt-item">
-                <div className="item-name-qty">
-                  <span className="receipt-item-name">{item.name}</span>
-                  <span>x{item.qty}</span>
-                </div>
-                <div className="item-price-row">
-                  <span>{formatRupiah(item.price)}</span>
-                  <span>{formatRupiah(item.price * item.qty)}</span>
-                </div>
+            <div className="receipt-info">
+              <div className="info-row">
+                <span>{t.lang === 'EN' ? 'Date' : 'Tanggal'}:</span>
+                <span>{data.date}</span>
               </div>
-            ))}
+              <div className="info-row">
+                <span>{t.transaction.customer_name}:</span>
+                <span>{data.customerName}</span>
+              </div>
+              <div className="info-row">
+                <span>{t.transaction.payment_method}:</span>
+                <span>{data.method}</span>
+              </div>
+            </div>
+
+            <div className="receipt-divider" />
+
+            <div className="receipt-items">
+              {data.items.map((item, idx) => (
+                <div key={idx} className="receipt-item">
+                  <div className="item-name-qty">
+                    <span className="receipt-item-name">{item.name}</span>
+                    <span>x{item.qty}</span>
+                  </div>
+                  <div className="item-price-row">
+                    <span>{formatRupiah(item.price)}</span>
+                    <span>{formatRupiah(item.price * item.qty)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="receipt-divider" />
+
+            <div className="receipt-totals">
+              <div className="total-row">
+                <span>{t.transaction.subtotal}</span>
+                <span>{formatRupiah(data.subtotal)}</span>
+              </div>
+              <div className="total-row">
+                <span>{t.transaction.tax} (10%)</span>
+                <span>{formatRupiah(data.tax)}</span>
+              </div>
+              <div className="total-row grand-total">
+                <span>TOTAL</span>
+                <span>{formatRupiah(data.total)}</span>
+              </div>
+            </div>
+
+            <div className="receipt-divider" />
+
+            <div className="receipt-payments">
+              <div className="info-row">
+                <span>{t.transaction.amount_paid}</span>
+                <span>{formatRupiah(data.paid)}</span>
+              </div>
+              <div className="info-row">
+                <span>{t.transaction.change}</span>
+                <span>{formatRupiah(data.change)}</span>
+              </div>
+            </div>
+
+            <div className="receipt-footer">
+              <div className="receipt-divider-thick" />
+              <p>{t.lang === 'EN' ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian Anda!'}</p>
+              <p>{t.lang === 'EN' ? 'Please come again' : 'Datang kembali ya'}</p>
+            </div>
           </div>
 
-          <div className="receipt-divider" />
-
-          <div className="receipt-totals">
-            <div className="total-row">
-              <span>{t.transaction.subtotal}</span>
-              <span>{formatRupiah(data.subtotal)}</span>
-            </div>
-            <div className="total-row">
-              <span>{t.transaction.tax} (10%)</span>
-              <span>{formatRupiah(data.tax)}</span>
-            </div>
-            <div className="total-row grand-total">
-              <span>TOTAL</span>
-              <span>{formatRupiah(data.total)}</span>
-            </div>
+          <div className="receipt-actions">
+            <button className="btn-print-receipt" onClick={handlePrint}>
+              {t.transaction.print_receipt}
+            </button>
+            <button className="btn-close-receipt" onClick={onClose}>
+              {t.transaction.done}
+            </button>
           </div>
-
-          <div className="receipt-divider" />
-
-          <div className="receipt-payments">
-            <div className="info-row">
-              <span>{t.transaction.amount_paid}</span>
-              <span>{formatRupiah(data.paid)}</span>
-            </div>
-            <div className="info-row">
-              <span>{t.transaction.change}</span>
-              <span>{formatRupiah(data.change)}</span>
-            </div>
-          </div>
-
-          <div className="receipt-footer">
-            <div className="receipt-divider-thick" />
-            <p>{t.lang === 'EN' ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian Anda!'}</p>
-            <p>{t.lang === 'EN' ? 'Please come again' : 'Datang kembali ya'}</p>
-          </div>
-        </div>
-
-        <div className="receipt-actions">
-          <button className="btn-print-receipt" onClick={handlePrint}>
-            {t.transaction.print_receipt}
-          </button>
-          <button className="btn-close-receipt" onClick={onClose}>
-            {t.transaction.done}
-          </button>
-        </div>
-      </motion.div>
-    </div>
+        </motion.div>
+      </div>
   );
 };
 
@@ -363,6 +508,16 @@ const TransactionPage = () => {
   const [cartOpen,         setCartOpen]         = useState(false);
   const [lang, setLangState] = useState(getLanguage());
 
+  const [alertOpen,    setAlertOpen]    = useState(false);
+  const [alertTitle,   setAlertTitle]   = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+
+  const showAlert = (title, message) => {
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertOpen(true);
+  };
+
   useEffect(() => {
     const handleLangChange = () => setLangState(getLanguage());
     window.addEventListener('languageChange', handleLangChange);
@@ -370,7 +525,7 @@ const TransactionPage = () => {
   }, []);
 
   const t = { ...translations[lang], lang };
-  // Responsive products per page: 8 desktop, 9 tablet, 6 mobile
+
   const getProductsPerPage = () => {
     if (window.innerWidth <= 640) return 6;
     if (window.innerWidth <= 1024) return 12;
@@ -390,11 +545,8 @@ const TransactionPage = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
+  useEffect(() => { fetchProducts(); }, []);
 
-  // Lock body scroll when cart drawer is open on mobile/tablet
   useEffect(() => {
     if (cartOpen) {
       document.body.style.overflow = 'hidden';
@@ -411,15 +563,15 @@ const TransactionPage = () => {
       setProducts(data);
       setError(null);
     } catch (err) {
-      setError('Failed to load products');
+      setError(lang === 'ID' ? 'Gagal memuat produk' : 'Failed to load products');
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSearchChange = (val) => { setSearchTerm(val); setCurrentPage(1); };
-  const handleCategoryChange = (cat) => { setSelectedCategory(cat); setCurrentPage(1); };
+  const handleSearchChange    = (val) => { setSearchTerm(val); setCurrentPage(1); };
+  const handleCategoryChange  = (cat) => { setSelectedCategory(cat); setCurrentPage(1); };
 
   const filteredProducts = products.filter(p => {
     const uiCategory = CAT_MAP[p.category] || p.category;
@@ -439,12 +591,24 @@ const TransactionPage = () => {
   const addToCart = (product) => {
     const existing = cart.find(item => item.id === product.id);
     if (existing) {
-      if (existing.qty >= product.stock) { alert(lang === 'EN' ? 'Stock limit reached' : 'Batas stok tercapai'); return; }
+      if (existing.qty >= product.stock) {
+        showAlert(
+          lang === 'ID' ? 'Peringatan' : 'Warning',
+          lang === 'ID' ? 'Batas stok tercapai' : 'Stock limit reached'
+        );
+        return;
+      }
       setCart(cart.map(item =>
         item.id === product.id ? { ...item, qty: item.qty + 1 } : item
       ));
     } else {
-      if (product.stock <= 0) { alert(lang === 'EN' ? 'Product out of stock' : 'Produk habis'); return; }
+      if (product.stock <= 0) {
+        showAlert(
+          lang === 'ID' ? 'Stok Habis' : 'Out of Stock',
+          lang === 'ID' ? 'Produk ini sudah habis' : 'This product is out of stock'
+        );
+        return;
+      }
       setCart([...cart, {
         id: product.id,
         name: product.product_name,
@@ -457,13 +621,33 @@ const TransactionPage = () => {
   };
 
   const updateQty = (id, delta) => {
-    setCart(cart.map(item => {
-      if (item.id === id) {
-        const newQty = Math.max(1, item.qty + delta);
-        if (newQty > item.stock) { alert('Stock limit reached'); return item; }
-        return { ...item, qty: newQty };
+    setCart(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      const newQty = item.qty + delta;
+      if (newQty < 1) return item;
+      if (newQty > item.stock) {
+        showAlert(
+          lang === 'ID' ? 'Peringatan' : 'Warning',
+          lang === 'ID' ? 'Batas stok tercapai' : 'Stock limit reached'
+        );
+        return item;
       }
-      return item;
+      return { ...item, qty: newQty };
+    }));
+  };
+
+  const handleQtyInput = (id, rawValue) => {
+    const numVal = parseInt(rawValue.replace(/\D/g, '')) || 1;
+    setCart(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      if (numVal > item.stock) {
+        showAlert(
+          lang === 'ID' ? 'Peringatan' : 'Warning',
+          lang === 'ID' ? `Stok tersedia hanya ${item.stock}` : `Available stock is only ${item.stock}`
+        );
+        return { ...item, qty: item.stock };
+      }
+      return { ...item, qty: Math.max(1, numVal) };
     }));
   };
 
@@ -486,10 +670,10 @@ const TransactionPage = () => {
         }))
       };
       await createTransaction(payload);
-      
+
       const now = new Date();
       const dateStr = `${now.getDate()}-${now.getMonth() + 1}-${now.getFullYear()} ${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
-      
+
       setLastTransaction({
         ...payData,
         items: [...cart],
@@ -506,7 +690,10 @@ const TransactionPage = () => {
       setTimeout(() => setShowToast(false), 3000);
       fetchProducts();
     } catch (err) {
-      alert(err.message || 'Failed to process transaction');
+      showAlert(
+        lang === 'ID' ? 'Transaksi Gagal' : 'Transaction Failed',
+        err.message || (lang === 'ID' ? 'Gagal memproses transaksi' : 'Failed to process transaction')
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -529,7 +716,7 @@ const TransactionPage = () => {
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder={t.transaction.search_products + "..."}
+              placeholder={t.transaction.search_products + '...'}
               value={searchTerm}
               onChange={(e) => handleSearchChange(e.target.value)}
             />
@@ -552,16 +739,18 @@ const TransactionPage = () => {
               {loading ? (
                 <div className="tx-loading">
                   <Loader2 className="spinner" size={40} />
-                  <p>{t.lang === 'EN' ? 'Loading products...' : 'Memuat produk...'}</p>
+                  <p>{lang === 'ID' ? 'Memuat produk...' : 'Loading products...'}</p>
                 </div>
               ) : error ? (
                 <div className="tx-error">
                   <AlertCircle size={40} />
                   <p>{error}</p>
-                  <button onClick={fetchProducts}>Retry</button>
+                  <button onClick={fetchProducts}>{lang === 'ID' ? 'Coba Lagi' : 'Retry'}</button>
                 </div>
               ) : currentProducts.length === 0 ? (
-                <div className="tx-empty">{t.lang === 'EN' ? 'No products found.' : 'Produk tidak ditemukan.'}</div>
+                <div className="tx-empty">
+                  {lang === 'ID' ? 'Produk tidak ditemukan.' : 'No products found.'}
+                </div>
               ) : (
                 currentProducts.map(product => {
                   const uiCategory = CAT_MAP[product.category] || product.category;
@@ -599,14 +788,9 @@ const TransactionPage = () => {
 
             {totalPages > 1 && (
               <div className="product-pagination">
-                <button
-                  className="page-btn"
-                  onClick={() => goToPage(currentPage - 1)}
-                  disabled={currentPage === 1}
-                >
+                <button className="page-btn" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1}>
                   <ChevronLeft size={15} />
                 </button>
-
                 {(() => {
                   let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
                   let end   = Math.min(totalPages, start + 2);
@@ -622,12 +806,7 @@ const TransactionPage = () => {
                     </button>
                   ));
                 })()}
-
-                <button
-                  className="page-btn"
-                  onClick={() => goToPage(currentPage + 1)}
-                  disabled={currentPage === totalPages}
-                >
+                <button className="page-btn" onClick={() => goToPage(currentPage + 1)} disabled={currentPage === totalPages}>
                   <ChevronRight size={15} />
                 </button>
               </div>
@@ -635,7 +814,7 @@ const TransactionPage = () => {
           </div>
         </div>
 
-        {/* ── Cart overlay backdrop (mobile/tablet) ── */}
+        {/* ── Cart overlay backdrop ── */}
         <div
           className={`cart-overlay ${cartOpen ? 'cart-overlay-visible' : ''}`}
           onClick={() => setCartOpen(false)}
@@ -644,15 +823,10 @@ const TransactionPage = () => {
         {/* ── Right: Cart Panel ── */}
         <div className={`cart-sidebar ${cartOpen ? 'cart-open' : ''}`}>
           <div className="cart-header">
-            <h3>{t.lang === 'EN' ? 'Current Order' : 'Pesanan Saat Ini'}</h3>
+            <h3>{lang === 'ID' ? 'Pesanan Saat Ini' : 'Current Order'}</h3>
             <div className="cart-header-actions">
               <ShoppingCart size={20} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
-              {/* Close button — only visible on mobile/tablet via CSS */}
-              <button
-                className="cart-close-btn"
-                onClick={() => setCartOpen(false)}
-                aria-label="Close cart"
-              >
+              <button className="cart-close-btn" onClick={() => setCartOpen(false)} aria-label="Close cart">
                 <X size={18} />
               </button>
             </div>
@@ -684,7 +858,14 @@ const TransactionPage = () => {
                     <button className="qty-btn" onClick={() => updateQty(item.id, -1)}>
                       <Minus size={12} />
                     </button>
-                    <span className="qty-num">{item.qty}</span>
+                    <input
+                      className="qty-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={item.qty}
+                      onChange={(e) => handleQtyInput(item.id, e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                    />
                     <button className="qty-btn" onClick={() => updateQty(item.id, 1)}>
                       <Plus size={12} />
                     </button>
@@ -730,12 +911,8 @@ const TransactionPage = () => {
         </div>
       </div>
 
-      {/* ── FAB: floating cart button (tablet/mobile only) ── */}
-      <button
-        className="cart-fab"
-        onClick={() => setCartOpen(prev => !prev)}
-        aria-label="Open cart"
-      >
+      {/* ── FAB ── */}
+      <button className="cart-fab" onClick={() => setCartOpen(prev => !prev)} aria-label="Open cart">
         <ShoppingCart size={24} />
         {totalCartItems > 0 && (
           <span className="cart-fab-badge">{totalCartItems}</span>
@@ -760,6 +937,16 @@ const TransactionPage = () => {
         onClose={() => setReceiptModalOpen(false)}
         data={lastTransaction}
         t={t}
+      />
+
+      <SuccessToast show={showToast} t={t} />
+
+      <AlertPopup
+        isOpen={alertOpen}
+        title={alertTitle}
+        message={alertMessage}
+        onClose={() => setAlertOpen(false)}
+        lang={lang}
       />
     </MainLayout>
   );

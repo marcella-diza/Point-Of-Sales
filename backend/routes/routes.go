@@ -41,17 +41,17 @@ func SetupRoutes(r *gin.Engine) {
 	// REPORT (admin only)
 	// =========================
 	protected.GET("/reports",
-		middleware.RoleMiddleware("admin"),
+		middleware.RoleMiddleware("admin", "cashier"),
 		controllers.GetReports,
 	)
 
 	protected.GET("/reports/:id",
-		middleware.RoleMiddleware("admin"),
+		middleware.RoleMiddleware("admin", "cashier"),
 		controllers.GetReportByID,
 	)
 
 	protected.GET("/reports/summary",
-		middleware.RoleMiddleware("admin"),
+		middleware.RoleMiddleware("admin", "cashier"),
 		controllers.GetReportSummary,
 	)
 
