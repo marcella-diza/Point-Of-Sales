@@ -29,12 +29,18 @@ const reverseCategoryMap = {
 
 const formatRupiah = (value) => 'Rp ' + Number(value).toLocaleString('id-ID');
 
-/* Helper to normalize product image URLs */
-const getImageUrl = (path) => {
+/* Helper to normalize product image URLs
+   updatedAt dipakai sebagai cache-buster agar browser tidak
+   pakai gambar lama dari cache ketika gambar diganti tapi
+   nama file-nya sama (e.g. nyoba-delete.png → nyoba-delete.png) */
+const getImageUrl = (path, updatedAt) => {
   if (!path) return null;
-  if (path.startsWith('http')) return path;
-  const cleanPath = path.replace(/^\/?uploads\/products\//, '');
-  return `${IMAGE_BASE_URL}/${cleanPath}`;
+  const cleanPath = path.startsWith('http')
+    ? path
+    : `${IMAGE_BASE_URL}/${path.replace(/^\/?uploads\/products\//, '')}`;
+  // Tambahkan timestamp sebagai query param agar browser selalu fetch ulang
+  const ts = updatedAt ? new Date(updatedAt).getTime() : null;
+  return ts ? `${cleanPath}?t=${ts}` : cleanPath;
 };
 
 /* ── Modal ── */
@@ -64,16 +70,35 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
     const file = e.target.files[0];
     if (!file) return;
 
-    // FIX: max 5MB — gunakan AlertModal custom (bukan native alert)
-    if (file.size > 5 * 1024 * 1024) {
+    // Validasi format gambar di frontend (sinkron dengan backend)
+    const allowedTypes = [
+      'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp',
+      'image/bmp', 'image/tiff', 'image/svg+xml', 'image/x-icon',
+      'image/avif', 'image/heic', 'image/heif',
+    ];
+    if (!allowedTypes.includes(file.type) && !file.type.startsWith('image/')) {
+      e.target.value = '';
+      onShowAlert({
+        type: 'error',
+        title: t.lang === 'EN' ? 'Invalid Format' : 'Format Tidak Valid',
+        message: t.lang === 'EN'
+          ? 'Please upload an image file (JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, etc.)'
+          : 'Silakan upload file gambar (JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, dll.)',
+        confirmText: 'OK',
+      });
+      return;
+    }
+
+    // Validasi ukuran maks 10MB (sinkron dengan backend)
+    if (file.size > 10 * 1024 * 1024) {
       e.target.value = '';
       onShowAlert({
         type: 'error',
         title: t.lang === 'EN' ? 'File Too Large' : 'File Terlalu Besar',
         message: t.lang === 'EN'
-          ? 'Maximum file size is 5MB. Please choose a smaller image.'
-          : 'Ukuran file maksimal adalah 5MB. Silakan pilih gambar yang lebih kecil.',
-        confirmText: t.lang === 'EN' ? 'OK' : 'OK',
+          ? 'Maximum file size is 10MB. Please choose a smaller image.'
+          : 'Ukuran file maksimal adalah 10MB. Silakan pilih gambar yang lebih kecil.',
+        confirmText: 'OK',
       });
       return;
     }
@@ -174,7 +199,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                       <Upload size={22} color={isDarkMode ? 'var(--primary)' : '#007bff'} />
                     </div>
                     <span className="upload-main-text">{t.inventory.click_to_upload}</span>
-                    <span className="upload-sub-text">PNG, JPG, WEBP max 5MB</span>
+                    <span className="upload-sub-text">JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF · max 10MB</span>
                   </div>
                 )}
               </div>
@@ -543,7 +568,8 @@ const InventoryPage = () => {
                   ) : (
                     pageRows.map((item, index) => {
                       const status = getStockStatus(item.stock);
-                      const imgSrc = getImageUrl(item.image);
+                      // Pass updated_at sebagai cache-buster: URL berubah tiap kali produk diupdate
+                      const imgSrc = getImageUrl(item.image, item.updated_at || item.created_at);
 
                       return (
                         <tr key={item.id}>

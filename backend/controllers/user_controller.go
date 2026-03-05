@@ -20,6 +20,7 @@ func GetUsers(c *gin.Context) {
 	var users []models.User
 	if err := config.DB.
 		Where("deleted_at IS NULL").
+		Order("created_at DESC, id DESC").
 		Find(&users).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
