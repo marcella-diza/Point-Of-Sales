@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, Menu, X, Sun, Moon, Shield, User, AlertTriangle } from 'lucide-react';
+import { LayoutGrid, FileText, BarChart2, Box, Users, Rocket, LogOut, Menu, X, Sun, Moon, Shield, User, AlertTriangle, UserCircle } from 'lucide-react';
 import { getUser, removeToken } from '../services/api';
 import translations, { getLanguage, setLanguage } from '../utils/language';
 import { useTheme } from '../utils/ThemeContext';
@@ -173,9 +173,9 @@ const Sidebar = ({ isOpen, onClose }) => {
 /* ── Header ── */
 const Header = ({ onHamburgerClick }) => {
   const { isDarkMode } = useTheme();
-  const [open, setOpen]               = useState(false);
+  const [open, setOpen]                       = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const [lang, setLangState]          = useState(getLanguage());
+  const [lang, setLangState]                  = useState(getLanguage());
 
   useEffect(() => {
     const handleLangChange = () => setLangState(getLanguage());
@@ -186,8 +186,16 @@ const Header = ({ onHamburgerClick }) => {
   const t        = translations[lang];
   const popupRef = useRef(null);
   const navigate = useNavigate();
-  const user     = getUser();
+  
+  // FIX: Gunakan state untuk user agar header re-render saat profile diupdate
+  const [user, setUserState] = useState(getUser());
   const userName = user?.user_name || 'User';
+
+  useEffect(() => {
+    const handleStorage = () => setUserState(getUser());
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const ROLE_STYLE = isDarkMode ? {
     admin:   { bg: 'rgba(239, 68, 68, 0.2)',  color: '#f87171', icon: <Shield size={11} /> },
@@ -238,10 +246,14 @@ const Header = ({ onHamburgerClick }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
 
-  // Open confirm modal instead of logging out directly
   const handleLogoutClick = () => {
     setOpen(false);
     setLogoutModalOpen(true);
+  };
+
+  const handleProfileClick = () => {
+    setOpen(false);
+    navigate('/profile');
   };
 
   const handleLogoutConfirm = () => {
@@ -250,6 +262,8 @@ const Header = ({ onHamburgerClick }) => {
     localStorage.removeItem('user');
     navigate('/login');
   };
+
+  const isID = lang === 'ID';
 
   return (
     <>
@@ -307,6 +321,15 @@ const Header = ({ onHamburgerClick }) => {
 
               <div className="popup-divider" />
 
+              {/* ── Profile (BARU) ── */}
+              <button className="popup-item" onClick={handleProfileClick}>
+                <UserCircle size={15} />
+                {isID ? 'Profil Saya' : 'My Profile'}
+              </button>
+
+              <div className="popup-divider" />
+
+              {/* ── Logout ── */}
               <button className="popup-item popup-item-danger" onClick={handleLogoutClick}>
                 <LogOut size={15} />
                 {t.logout}
@@ -316,7 +339,6 @@ const Header = ({ onHamburgerClick }) => {
         </div>
       </header>
 
-      {/* ── Logout Confirm Modal ── */}
       <LogoutModal
         isOpen={logoutModalOpen}
         onConfirm={handleLogoutConfirm}

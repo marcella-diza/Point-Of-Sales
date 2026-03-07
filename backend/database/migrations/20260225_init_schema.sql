@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS users CASCADE;
 
 DROP TYPE IF EXISTS user_role_enum CASCADE;
 DROP TYPE IF EXISTS product_category_enum CASCADE;
+DROP TYPE IF EXISTS product_status_enum CASCADE;
 DROP TYPE IF EXISTS payment_method_enum CASCADE;
 
 -- =========================
@@ -23,6 +24,11 @@ CREATE TYPE product_category_enum AS ENUM (
     'drink',
     'snack',
     'dessert'
+);
+
+CREATE TYPE product_status_enum AS ENUM (
+    'unlimited',
+    'limited'
 );
 
 CREATE TYPE payment_method_enum AS ENUM (
@@ -63,10 +69,12 @@ CREATE UNIQUE INDEX idx_users_email_active
 -- =========================
 CREATE TABLE products (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sku VARCHAR(100) UNIQUE NOT NULL,
     product_name VARCHAR(150) NOT NULL,     -- hapus UNIQUE dari sini
     image VARCHAR(255),
     price NUMERIC(15,2) NOT NULL CHECK (price >= 0),
     category product_category_enum NOT NULL,
+    status product_status_enum NOT NULL,
     stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL,

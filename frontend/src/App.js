@@ -10,6 +10,7 @@ import ReportPage from './pages/ReportPage';
 import InventoryPage from './pages/InventoryPage';
 import UserManagementPage from './pages/UserManagementPage';
 import ProtectedRoute from './components/ProtectedRoute';
+import ProfilePage from './pages/ProfilePage';
 
 import { ThemeProvider } from './utils/ThemeContext';
 
@@ -25,6 +26,7 @@ function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         
         {/* Protected Routes */}
+        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route 
           path="/dashboard" 
           element={

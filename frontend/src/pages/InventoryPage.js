@@ -1,7 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import MainLayout from '../layouts/MainLayout';
-import { Search, Plus, ChevronDown, ChevronLeft, ChevronRight, Edit2, Trash2, X, Upload, Loader2, AlertCircle, Package, Tag, Hash, BadgeDollarSign } from 'lucide-react';
+import {
+  Search, Plus, ChevronDown, ChevronLeft, ChevronRight,
+  Edit2, Trash2, X, Upload, Loader2, AlertCircle,
+  Package, Tag, Hash, BadgeDollarSign, Fingerprint, ToggleLeft
+} from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getProducts, createProduct, updateProduct, deleteProduct, IMAGE_BASE_URL } from '../services/api';
 import translations, { getLanguage } from '../utils/language';
@@ -14,73 +17,114 @@ const ROWS_PER_PAGE = 5;
 const categories = ['Foods', 'Drinks', 'Snacks', 'Desserts'];
 
 const categoryMap = {
-  'Foods': 'food',
-  'Drinks': 'drink',
-  'Snacks': 'snack',
-  'Desserts': 'dessert'
+  'Foods':    'food',
+  'Drinks':   'drink',
+  'Snacks':   'snack',
+  'Desserts': 'dessert',
 };
 
 const reverseCategoryMap = {
-  'food': 'Foods',
-  'drink': 'Drinks',
-  'snack': 'Snacks',
-  'dessert': 'Desserts'
+  'food':    'Foods',
+  'drink':   'Drinks',
+  'snack':   'Snacks',
+  'dessert': 'Desserts',
+};
+
+// Prefix SKU per category — sinkron dengan backend
+const SKU_PREFIX = {
+  food:    'FOOD',
+  drink:   'DRNK',
+  snack:   'SNCK',
+  dessert: 'DSRT',
 };
 
 const formatRupiah = (value) => 'Rp ' + Number(value).toLocaleString('id-ID');
 
-/* Helper to normalize product image URLs
-   updatedAt dipakai sebagai cache-buster agar browser tidak
-   pakai gambar lama dari cache ketika gambar diganti tapi
-   nama file-nya sama (e.g. nyoba-delete.png → nyoba-delete.png) */
 const getImageUrl = (path, updatedAt) => {
   if (!path) return null;
   const cleanPath = path.startsWith('http')
     ? path
     : `${IMAGE_BASE_URL}/${path.replace(/^\/?uploads\/products\//, '')}`;
-  // Tambahkan timestamp sebagai query param agar browser selalu fetch ulang
   const ts = updatedAt ? new Date(updatedAt).getTime() : null;
   return ts ? `${cleanPath}?t=${ts}` : cleanPath;
 };
 
+// ─────────────────────────────────────────────────────────────
+// Hitung SKU berikutnya dari daftar produk yang ada di frontend
+// Sinkron dengan logika backend generateSKU
+// ─────────────────────────────────────────────────────────────
+const computeNextSKU = (category, allProducts) => {
+  const prefix = SKU_PREFIX[category] || 'PROD';
+  let maxNum = 0;
+  allProducts.forEach(p => {
+    const sku = p.sku || '';
+    if (sku.startsWith(prefix + '-')) {
+      const n = parseInt(sku.split('-')[1], 10);
+      if (!isNaN(n) && n > maxNum) maxNum = n;
+    }
+  });
+  return `${prefix}-${maxNum + 1}`;
+};
+
 /* ── Modal ── */
-const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowAlert }) => {
-  const [formData, setFormData] = useState(
-    product || { name: '', category: 'Foods', stock: 0, price: 0, image: null, file: null }
-  );
-  const [preview, setPreview] = useState(
-    getImageUrl(product?.image)
-  );
+const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowAlert, allProducts }) => {
+  const isEdit = Boolean(product);
+
+  const [formData, setFormData] = useState(() => {
+    if (product) {
+      return {
+        name:     product.name || product.product_name || '',
+        sku:      product.sku  || '',
+        category: reverseCategoryMap[product.category] || 'Foods',
+        status:   product.status || 'unlimited',
+        stock:    product.stock  ?? 0,
+        price:    product.price  ?? 0,
+        image:    product.image  || null,
+        file:     null,
+      };
+    }
+    const defaultCatKey = 'food';
+    return {
+      name: '', sku: computeNextSKU(defaultCatKey, allProducts),
+      category: 'Foods', status: 'unlimited',
+      stock: 0, price: 0, image: null, file: null,
+    };
+  });
+
+  const [preview, setPreview]           = useState(getImageUrl(product?.image));
   const [displayPrice, setDisplayPrice] = useState(
     product?.price ? product.price.toLocaleString('id-ID') : ''
   );
-  const [fieldErrors, setFieldErrors] = useState({ name: '', price: '', stock: '', image: '' });
+  const [fieldErrors, setFieldErrors]   = useState({ name: '', price: '', stock: '', image: '' });
   const fileInputRef = useRef(null);
 
   if (!isOpen) return null;
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    if (fieldErrors[field]) {
-      setFieldErrors(prev => ({ ...prev, [field]: '' }));
-    }
+    if (fieldErrors[field]) setFieldErrors(prev => ({ ...prev, [field]: '' }));
+  };
+
+  // Saat category berubah (mode create): update SKU preview otomatis
+  const handleCategoryChange = (catLabel) => {
+    const catKey = categoryMap[catLabel] || 'food';
+    const newSKU = isEdit ? formData.sku : computeNextSKU(catKey, allProducts);
+    setFormData(prev => ({ ...prev, category: catLabel, sku: newSKU }));
   };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    // Validasi format gambar di frontend (sinkron dengan backend)
     const allowedTypes = [
-      'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp',
-      'image/bmp', 'image/tiff', 'image/svg+xml', 'image/x-icon',
-      'image/avif', 'image/heic', 'image/heif',
+      'image/jpeg','image/jpg','image/png','image/gif','image/webp',
+      'image/bmp','image/tiff','image/svg+xml','image/x-icon',
+      'image/avif','image/heic','image/heif',
     ];
     if (!allowedTypes.includes(file.type) && !file.type.startsWith('image/')) {
       e.target.value = '';
       onShowAlert({
         type: 'error',
-        title: t.lang === 'EN' ? 'Invalid Format' : 'Format Tidak Valid',
+        title:   t.lang === 'EN' ? 'Invalid Format'  : 'Format Tidak Valid',
         message: t.lang === 'EN'
           ? 'Please upload an image file (JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, etc.)'
           : 'Silakan upload file gambar (JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, dll.)',
@@ -88,21 +132,18 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
       });
       return;
     }
-
-    // Validasi ukuran maks 10MB (sinkron dengan backend)
     if (file.size > 10 * 1024 * 1024) {
       e.target.value = '';
       onShowAlert({
         type: 'error',
-        title: t.lang === 'EN' ? 'File Too Large' : 'File Terlalu Besar',
+        title:   t.lang === 'EN' ? 'File Too Large' : 'File Terlalu Besar',
         message: t.lang === 'EN'
-          ? 'Maximum file size is 10MB. Please choose a smaller image.'
-          : 'Ukuran file maksimal adalah 10MB. Silakan pilih gambar yang lebih kecil.',
+          ? 'Maximum file size is 10MB.'
+          : 'Ukuran file maksimal adalah 10MB.',
         confirmText: 'OK',
       });
       return;
     }
-
     const reader = new FileReader();
     reader.onloadend = () => {
       setPreview(reader.result);
@@ -112,55 +153,50 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
     reader.readAsDataURL(file);
   };
 
-  // FIX: Tambah confirm popup sebelum remove gambar
   const handleRemoveImage = (e) => {
     e.stopPropagation();
     onShowAlert({
       type: 'warning',
-      title: t.lang === 'EN' ? 'Remove Image?' : 'Hapus Gambar?',
-      message: t.lang === 'EN'
+      title:       t.lang === 'EN' ? 'Remove Image?' : 'Hapus Gambar?',
+      message:     t.lang === 'EN'
         ? 'Are you sure you want to remove the product image?'
         : 'Apakah Anda yakin ingin menghapus gambar produk?',
-      showCancel: true,
+      showCancel:  true,
       confirmText: t.lang === 'EN' ? 'Remove' : 'Hapus',
-      cancelText: t.lang === 'EN' ? 'Cancel' : 'Batal',
+      cancelText:  t.lang === 'EN' ? 'Cancel' : 'Batal',
       onConfirm: () => {
         setPreview(null);
         setFormData(prev => ({ ...prev, image: null, file: null }));
         if (fileInputRef.current) fileInputRef.current.value = '';
-      }
+      },
     });
   };
 
   const handleInternalSave = () => {
     const errs = { name: '', price: '', stock: '', image: '' };
     let hasError = false;
-
     if (!formData.name.trim()) {
-      errs.name = t.alerts.validation.product_name_required;
+      errs.name = t.alerts?.validation?.product_name_required || 'Product name is required';
       hasError = true;
     }
     if (formData.price <= 0) {
-      errs.price = t.alerts.validation.price_required;
+      errs.price = t.alerts?.validation?.price_required || 'Price must be greater than 0';
       hasError = true;
     }
-    if (formData.stock < 0) {
-      errs.stock = t.alerts.validation.stock_required;
+    if (formData.status === 'limited' && formData.stock < 0) {
+      errs.stock = t.alerts?.validation?.stock_required || 'Stock cannot be negative';
       hasError = true;
     }
-    // FIX: Saat edit, jika gambar sudah dihapus (preview null & tidak ada file baru), wajib upload gambar
     if (!formData.file && !preview) {
-      errs.image = t.alerts.validation.image_required;
+      errs.image = t.alerts?.validation?.image_required || 'Image is required';
       hasError = true;
     }
-
-    if (hasError) {
-      setFieldErrors(errs);
-      return;
-    }
-
+    if (hasError) { setFieldErrors(errs); return; }
     onSave(formData);
   };
+
+  const isEN        = t.lang === 'EN';
+  const isUnlimited = formData.status === 'unlimited';
 
   return (
     <div className="modal-overlay">
@@ -170,12 +206,14 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
         className="inventory-modal"
       >
         <div className="inventory-modal-header">
-          <h3>{product ? t.inventory.edit_product : t.inventory.add_new_product}</h3>
+          <h3>{isEdit ? t.inventory.edit_product : t.inventory.add_new_product}</h3>
           <button className="icon-btn" onClick={onClose}><X size={20} /></button>
         </div>
 
         <div className="inventory-modal-body">
           <form className="inventory-modal-form" noValidate>
+
+            {/* ── Image ── */}
             <div className="input-group">
               <label>{t.inventory.product_image}</label>
               <div
@@ -185,12 +223,8 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                 {preview ? (
                   <>
                     <img src={preview} alt="Preview" className="image-preview" />
-                    <button
-                      type="button"
-                      className="image-remove-btn"
-                      onClick={handleRemoveImage}
-                    >
-                      <X size={14} /> {t.lang === 'EN' ? 'Remove' : 'Hapus'}
+                    <button type="button" className="image-remove-btn" onClick={handleRemoveImage}>
+                      <X size={14} /> {isEN ? 'Remove' : 'Hapus'}
                     </button>
                   </>
                 ) : (
@@ -204,15 +238,11 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                 )}
               </div>
               {fieldErrors.image && <span className="field-error">{fieldErrors.image}</span>}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={handleImageChange}
-              />
+              <input ref={fileInputRef} type="file" accept="image/*"
+                style={{ display: 'none' }} onChange={handleImageChange} />
             </div>
 
+            {/* ── Product Name ── */}
             <div className="input-group">
               <label>{t.inventory.product_name_label}</label>
               <div className="input-with-icon">
@@ -221,28 +251,64 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                   type="text"
                   value={formData.name}
                   onChange={e => handleChange('name', e.target.value)}
-                  placeholder="product name"
+                  placeholder={isEN ? 'Product name' : 'Nama produk'}
                   className={fieldErrors.name ? 'input-error' : ''}
                 />
               </div>
               {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
             </div>
 
+            {/* ── SKU (read-only, auto-generated) ── */}
             <div className="input-group">
-              <label>{t.inventory.category_label}</label>
+              <label>
+                SKU
+                <span className="sku-auto-label">
+                  {isEdit
+                    ? (isEN ? '— cannot be changed' : '— tidak bisa diubah')
+                    : (isEN ? '— auto-generated'    : '— otomatis')}
+                </span>
+              </label>
               <div className="input-with-icon">
-                <Tag size={18} className="input-icon" />
-                <select
-                  value={formData.category}
-                  onChange={e => handleChange('category', e.target.value)}
-                >
-                  {categories.map(cat => (
-                    <option key={cat} value={cat}>{t.inventory.categories[cat.toLowerCase()] || cat}</option>
-                  ))}
-                </select>
+                <Fingerprint size={18} className="input-icon" />
+                <input
+                  type="text"
+                  value={formData.sku}
+                  readOnly
+                  tabIndex={-1}
+                  className="sku-readonly"
+                />
               </div>
             </div>
 
+            {/* ── Category + Status ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="input-group">
+                <label>{t.inventory.category_label}</label>
+                <div className="input-with-icon">
+                  <Tag size={18} className="input-icon" />
+                  <select value={formData.category} onChange={e => handleCategoryChange(e.target.value)}>
+                    {categories.map(cat => (
+                      <option key={cat} value={cat}>
+                        {t.inventory.categories[cat.toLowerCase()] || cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="input-group">
+                <label>Status</label>
+                <div className="input-with-icon">
+                  <ToggleLeft size={18} className="input-icon" />
+                  <select value={formData.status} onChange={e => handleChange('status', e.target.value)}>
+                    <option value="unlimited">Unlimited</option>
+                    <option value="limited">Limited</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Stock + Price ── */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div className="input-group">
                 <label>{t.inventory.stock_label}</label>
@@ -251,16 +317,20 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                   <input
                     type="text"
                     inputMode="numeric"
-                    value={formData.stock}
+                    value={isUnlimited ? '' : formData.stock}
                     onChange={e => {
+                      if (isUnlimited) return;
                       const val = e.target.value.replace(/\D/g, '');
                       handleChange('stock', val ? parseInt(val) : 0);
                     }}
-                    className={`no-spinner ${fieldErrors.stock ? 'input-error' : ''}`}
+                    placeholder={isUnlimited ? '∞  Unlimited' : '0'}
+                    disabled={isUnlimited}
+                    className={`no-spinner ${isUnlimited ? 'input-disabled' : ''} ${fieldErrors.stock ? 'input-error' : ''}`}
                   />
                 </div>
                 {fieldErrors.stock && <span className="field-error">{fieldErrors.stock}</span>}
               </div>
+
               <div className="input-group">
                 <label>{t.inventory.price_label}</label>
                 <div className="input-with-icon">
@@ -284,15 +354,13 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                 {fieldErrors.price && <span className="field-error">{fieldErrors.price}</span>}
               </div>
             </div>
+
           </form>
         </div>
 
         <div className="inventory-modal-footer">
-          <button
-            className="btn-add btn-full"
-            onClick={handleInternalSave}
-          >
-            {product ? t.inventory.edit_product : t.inventory.add_new_product}
+          <button className="btn-add btn-full" onClick={handleInternalSave}>
+            {isEdit ? t.inventory.edit_product : t.inventory.add_new_product}
           </button>
         </div>
       </motion.div>
@@ -300,59 +368,39 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
   );
 };
 
-/* ── Page ── */
+/* ══════════════════════════════════════════════
+   PAGE
+══════════════════════════════════════════════ */
 const InventoryPage = () => {
   const { isDarkMode } = useTheme();
-  const [inventory, setInventory] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [inventory, setInventory]           = useState([]);
+  const [loading, setLoading]               = useState(true);
+  const [actionLoading, setActionLoading]   = useState(false);
+  const [error, setError]                   = useState(null);
+  const [isModalOpen, setIsModalOpen]       = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [lang, setLangState] = useState(getLanguage());
+  const [searchTerm, setSearchTerm]         = useState('');
+  const [currentPage, setCurrentPage]       = useState(1);
+  const [lang, setLangState]                = useState(getLanguage());
 
-  // FIX: Pisahkan default alert config sebagai konstanta
   const defaultAlertConfig = {
-    isOpen: false,
-    type: 'info',
-    title: '',
-    message: '',
-    confirmText: '',
-    cancelText: '',
-    showCancel: false,
-    onConfirm: null
+    isOpen: false, type: 'info', title: '', message: '',
+    confirmText: '', cancelText: '', showCancel: false, onConfirm: null,
   };
-
   const [alertConfig, setAlertConfig] = useState(defaultAlertConfig);
-
-  // FIX: showAlert tidak menggunakan alertConfig lama sebagai base (hindari stale closure)
-  const showAlert = (config) => {
-    setAlertConfig({
-      ...defaultAlertConfig,
-      isOpen: true,
-      ...config
-    });
-  };
-
-  // FIX: closeAlert reset ke default bersih, bukan spread state lama
-  const closeAlert = () => {
-    setAlertConfig(defaultAlertConfig);
-  };
+  const showAlert = (cfg) => setAlertConfig({ ...defaultAlertConfig, isOpen: true, ...cfg });
+  const closeAlert = () => setAlertConfig(defaultAlertConfig);
 
   useEffect(() => {
-    const handleLangChange = () => setLangState(getLanguage());
-    window.addEventListener('languageChange', handleLangChange);
-    return () => window.removeEventListener('languageChange', handleLangChange);
+    const fn = () => setLangState(getLanguage());
+    window.addEventListener('languageChange', fn);
+    return () => window.removeEventListener('languageChange', fn);
   }, []);
 
   const t = { ...translations[lang], lang };
 
-  useEffect(() => {
-    fetchInventory();
-  }, []);
+  useEffect(() => { fetchInventory(); }, []);
 
   const fetchInventory = async () => {
     try {
@@ -360,13 +408,17 @@ const InventoryPage = () => {
       const data = await getProducts();
       const mapped = data.map(item => ({
         ...item,
-        name: item.product_name,
-        category: reverseCategoryMap[item.category] || item.category
+        name:     item.product_name,
+        category: reverseCategoryMap[item.category] || item.category,
+        status:   item.status || 'unlimited',
+        sku:      item.sku    || '',
       }));
       setInventory(mapped);
       setError(null);
-    } catch (err) {
-      setError(t.lang === 'EN' ? 'Failed to load inventory. Please try again.' : 'Gagal memuat inventaris. Silakan coba lagi.');
+    } catch {
+      setError(t.lang === 'EN'
+        ? 'Failed to load inventory. Please try again.'
+        : 'Gagal memuat inventaris. Silakan coba lagi.');
     } finally {
       setLoading(false);
     }
@@ -374,122 +426,94 @@ const InventoryPage = () => {
 
   const filtered = inventory.filter(item =>
     (selectedCategory === 'All' || item.category === selectedCategory) &&
-    item.name.toLowerCase().includes(searchTerm.toLowerCase())
+    (item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     (item.sku || '').toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const totalPages = Math.ceil(filtered.length / ROWS_PER_PAGE);
-  const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
-  const pageRows = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
+  const startIdx   = (currentPage - 1) * ROWS_PER_PAGE;
+  const pageRows   = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
 
-  const goTo = (page) => {
-    if (page < 1 || page > totalPages) return;
-    setCurrentPage(page);
-  };
+  const goTo                 = (p) => { if (p >= 1 && p <= totalPages) setCurrentPage(p); };
+  const handleSearch         = (v) => { setSearchTerm(v);       setCurrentPage(1); };
+  const handleCategoryChange = (v) => { setSelectedCategory(v); setCurrentPage(1); };
+  const handleAdd            = ()  => { setEditingProduct(null); setIsModalOpen(true); };
+  const handleEdit           = (p) => { setEditingProduct(p);   setIsModalOpen(true); };
 
-  const handleSearch = (val) => { setSearchTerm(val); setCurrentPage(1); };
-  const handleCategoryChange = (val) => { setSelectedCategory(val); setCurrentPage(1); };
-
-  const handleAdd = () => { setEditingProduct(null); setIsModalOpen(true); };
-  const handleEdit = (product) => { setEditingProduct(product); setIsModalOpen(true); };
-
-  const toTitleCase = (str) => {
-    return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  };
+  const toTitleCase = (str) =>
+    str.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
   const handleSave = async (productData) => {
     try {
       setActionLoading(true);
-      const formData = new FormData();
-      formData.append('product_name', toTitleCase(productData.name));
-      formData.append('category', categoryMap[productData.category] || productData.category);
-      formData.append('price', productData.price);
-      formData.append('stock', productData.stock);
-      if (productData.file) {
-        formData.append('image', productData.file);
-      }
+      const fd = new FormData();
+      fd.append('product_name', toTitleCase(productData.name));
+      fd.append('category',     categoryMap[productData.category] || productData.category);
+      fd.append('status',       productData.status || 'unlimited');
+      fd.append('price',        productData.price);
+      // Jika unlimited kirim stock 0 — backend simpan, tapi frontend tidak tampilkan
+      fd.append('stock', productData.status === 'unlimited' ? 0 : productData.stock);
+      if (productData.file) fd.append('image', productData.file);
+      // SKU tidak dikirim: backend auto-generate (create) atau tidak berubah (update)
 
       if (editingProduct) {
-        await updateProduct(editingProduct.id, formData);
+        await updateProduct(editingProduct.id, fd);
       } else {
-        await createProduct(formData);
+        await createProduct(fd);
       }
 
       await fetchInventory();
       setIsModalOpen(false);
-
       showAlert({
-        type: 'success',
-        title: t.lang === 'EN' ? 'Success!' : 'Berhasil!',
-        message: t.lang === 'EN'
+        type:        'success',
+        title:       t.lang === 'EN' ? 'Success!' : 'Berhasil!',
+        message:     t.lang === 'EN'
           ? `Product has been ${editingProduct ? 'updated' : 'created'} successfully.`
           : `Produk telah ${editingProduct ? 'diperbarui' : 'dibuat'} dengan sukses.`,
-        confirmText: t.alerts.ok
+        confirmText: t.alerts.ok,
       });
     } catch (err) {
-      let errorMessage = err.message || 'Failed to save product';
-
-      // Handle duplicates
-      if (errorMessage.includes('products_product_name_key')) {
-        errorMessage = t.alerts.duplicate.product_name;
-      }
-
-      showAlert({
-        type: 'error',
-        title: t.alerts.error,
-        message: errorMessage,
-        confirmText: t.alerts.ok
-      });
+      let msg = err.message || 'Failed to save product';
+      if (msg.includes('products_product_name_key')) msg = t.alerts.duplicate?.product_name || msg;
+      showAlert({ type: 'error', title: t.alerts.error, message: msg, confirmText: t.alerts.ok });
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleDelete = (id) => {
-    // Cari product untuk mendapatkan path gambarnya (untuk dihapus di backend)
-    const productToDelete = inventory.find(item => item.id === id);
-    const imagePath = productToDelete?.image || null;
-
     showAlert({
-      type: 'warning',
-      title: t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
-      message: t.lang === 'EN' ? "You won't be able to revert this!" : "Anda tidak akan dapat mengembalikan ini!",
-      showCancel: true,
+      type:        'warning',
+      title:       t.lang === 'EN' ? 'Are you sure?' : 'Apakah Anda yakin?',
+      message:     t.lang === 'EN' ? "You won't be able to revert this!" : "Anda tidak akan dapat mengembalikan ini!",
+      showCancel:  true,
       confirmText: t.lang === 'EN' ? 'Delete' : 'Hapus',
-      cancelText: t.lang === 'EN' ? 'Cancel' : 'Batal',
-      // FIX: onConfirm hanya set callback delete — closeAlert dipanggil dari AlertModal,
-      // tidak ada side-effect showAlert lain yang memicu re-open
+      cancelText:  t.lang === 'EN' ? 'Cancel' : 'Batal',
       onConfirm: async () => {
-        closeAlert(); // tutup dulu
+        closeAlert();
         try {
           setActionLoading(true);
-          // Pass imagePath agar backend juga hapus file gambar dari folder uploads/products
-          await deleteProduct(id, imagePath);
+          await deleteProduct(id);
           await fetchInventory();
-
           showAlert({
-            type: 'success',
-            title: t.lang === 'EN' ? 'Deleted!' : 'Dihapus!',
-            message: t.lang === 'EN' ? 'Product has been deleted.' : 'Produk telah dihapus.',
-            confirmText: t.alerts.ok
+            type:        'success',
+            title:       t.lang === 'EN' ? 'Deleted!'  : 'Dihapus!',
+            message:     t.lang === 'EN' ? 'Product has been deleted.' : 'Produk telah dihapus.',
+            confirmText: t.alerts.ok,
           });
         } catch (err) {
-          showAlert({
-            type: 'error',
-            title: t.alerts.error,
-            message: err.message || 'Failed to delete product',
-            confirmText: t.alerts.ok
-          });
+          showAlert({ type: 'error', title: t.alerts.error, message: err.message || 'Failed to delete product', confirmText: t.alerts.ok });
         } finally {
           setActionLoading(false);
         }
-      }
+      },
     });
   };
 
   const getStockStatus = (stock) => {
-    if (stock === 0) return { color: '#dc2626', label: t.inventory.out_of_stock, tag: 'tag-out' };
-    if (stock <= 10) return { color: '#f97316', label: t.inventory.low_stock, tag: 'tag-low' };
-    return { color: '#22c55e', label: '', tag: '' };
+    if (stock === 0)  return { color: '#dc2626', label: t.inventory.out_of_stock, tag: 'tag-out' };
+    if (stock <= 10)  return { color: '#f97316', label: t.inventory.low_stock,    tag: 'tag-low' };
+    return                   { color: '#22c55e', label: '',                        tag: '' };
   };
 
   return (
@@ -508,17 +532,13 @@ const InventoryPage = () => {
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder={t.inventory.search_placeholder + "..."}
+              placeholder={t.inventory.search_placeholder + '...'}
               value={searchTerm}
-              onChange={(e) => handleSearch(e.target.value)}
+              onChange={e => handleSearch(e.target.value)}
             />
           </div>
-
           <div className="select-box-native">
-            <select
-              value={selectedCategory}
-              onChange={(e) => handleCategoryChange(e.target.value)}
-            >
+            <select value={selectedCategory} onChange={e => handleCategoryChange(e.target.value)}>
               <option value="All">{t.inventory.categories.all}</option>
               {categories.map(cat => (
                 <option key={cat} value={cat}>{t.inventory.categories[cat.toLowerCase()] || cat}</option>
@@ -526,13 +546,12 @@ const InventoryPage = () => {
             </select>
             <ChevronDown size={15} className="select-chevron" />
           </div>
-
           <button className="btn-add" onClick={handleAdd}>
             <Plus size={18} /> {t.inventory.add_new_product}
           </button>
         </div>
 
-        {/* ── Table card ── */}
+        {/* ── Table ── */}
         <div className="card inventory-table-card">
           {loading ? (
             <div className="table-loading-state">
@@ -543,15 +562,17 @@ const InventoryPage = () => {
             <div className="table-error-state">
               <AlertCircle size={40} color="#dc2626" />
               <p>{error}</p>
-              <button className="btn-retry" onClick={fetchInventory}>{t.lang === 'EN' ? 'Retry' : 'Coba Lagi'}</button>
+              <button className="btn-retry" onClick={fetchInventory}>
+                {t.lang === 'EN' ? 'Retry' : 'Coba Lagi'}
+              </button>
             </div>
           ) : (
-            /* ── Scroll wrapper (same pattern as ReportPage) ── */
             <div className="inventory-table-scroll">
               <table className="inventory-table">
                 <thead>
                   <tr>
                     <th className="col-no">No</th>
+                    <th className="col-sku">SKU</th>
                     <th className="col-name">{t.inventory.table.product_name}</th>
                     <th className="col-category">{t.inventory.table.category}</th>
                     <th className="col-stock">{t.inventory.table.current_stock}</th>
@@ -563,25 +584,29 @@ const InventoryPage = () => {
                 <tbody>
                   {pageRows.length === 0 ? (
                     <tr>
-                      <td colSpan="7" className="td-empty">{t.lang === 'EN' ? 'No products found.' : 'Produk tidak ditemukan.'}</td>
+                      <td colSpan="8" className="td-empty">
+                        {t.lang === 'EN' ? 'No products found.' : 'Produk tidak ditemukan.'}
+                      </td>
                     </tr>
                   ) : (
                     pageRows.map((item, index) => {
-                      const status = getStockStatus(item.stock);
-                      // Pass updated_at sebagai cache-buster: URL berubah tiap kali produk diupdate
-                      const imgSrc = getImageUrl(item.image, item.updated_at || item.created_at);
+                      const stockStatus = getStockStatus(item.stock);
+                      const imgSrc      = getImageUrl(item.image, item.updated_at || item.created_at);
+                      const isUnlimited = (item.status || 'unlimited') === 'unlimited';
 
                       return (
                         <tr key={item.id}>
                           <td className="col-no td-muted">{startIdx + index + 1}</td>
 
+                          <td className="col-sku">
+                            <span className="sku-txt">{item.sku || '-'}</span>
+                          </td>
+
                           <td className="col-name">
                             <div className="product-cell">
-                              {imgSrc ? (
-                                <img src={imgSrc} alt="" className="table-product-img" />
-                              ) : (
-                                <div className="table-product-img-placeholder" />
-                              )}
+                              {imgSrc
+                                ? <img src={imgSrc} alt="" className="table-product-img" />
+                                : <div className="table-product-img-placeholder" />}
                               <span className="product-name-txt">{item.name}</span>
                             </div>
                           </td>
@@ -592,14 +617,19 @@ const InventoryPage = () => {
                             </span>
                           </td>
 
+                          {/* Stock: unlimited → badge hijau ∞, limited → angka + indikator */}
                           <td className="col-stock">
-                            <div className="stock-status">
-                              <div className="status-dot" style={{ backgroundColor: status.color }} />
-                              <span className="stock-units">{item.stock} {t.inventory.portion}</span>
-                              {status.label && (
-                                <span className={`stock-tag ${status.tag}`}>{status.label}</span>
-                              )}
-                            </div>
+                            {isUnlimited ? (
+                              <span className="stock-badge-unlimited">∞ Unlimited</span>
+                            ) : (
+                              <div className="stock-status">
+                                <div className="status-dot" style={{ backgroundColor: stockStatus.color }} />
+                                <span className="stock-units">{item.stock} {t.inventory.portion}</span>
+                                {stockStatus.label && (
+                                  <span className={`stock-tag ${stockStatus.tag}`}>{stockStatus.label}</span>
+                                )}
+                              </div>
+                            )}
                           </td>
 
                           <td className="col-price">
@@ -612,18 +642,16 @@ const InventoryPage = () => {
                                 {(() => {
                                   const raw = item.updated_at || item.created_at;
                                   if (!raw) return '-';
-                                  const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
-                                  if (match) return `${match[3]}-${match[2]}-${match[1]}`;
-                                  return '-';
+                                  const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                                  return m ? `${m[3]}-${m[2]}-${m[1]}` : '-';
                                 })()}
                               </span>
                               <span className="login-time">
                                 {(() => {
                                   const raw = item.updated_at || item.created_at;
                                   if (!raw) return '-';
-                                  const match = String(raw).match(/[T ](\d{2}):(\d{2})/);
-                                  if (match) return `${match[1]}:${match[2]}`;
-                                  return '-';
+                                  const m = String(raw).match(/[T ](\d{2}):(\d{2})/);
+                                  return m ? `${m[1]}:${m[2]}` : '-';
                                 })()}
                               </span>
                             </div>
@@ -631,18 +659,10 @@ const InventoryPage = () => {
 
                           <td className="col-actions">
                             <div className="action-btns">
-                              <button
-                                className="action-icon-btn"
-                                onClick={() => handleEdit(item)}
-                                disabled={actionLoading}
-                              >
+                              <button className="action-icon-btn" onClick={() => handleEdit(item)} disabled={actionLoading}>
                                 <Edit2 size={18} />
                               </button>
-                              <button
-                                className="action-icon-btn delete"
-                                onClick={() => handleDelete(item.id)}
-                                disabled={actionLoading}
-                              >
+                              <button className="action-icon-btn delete" onClick={() => handleDelete(item.id)} disabled={actionLoading}>
                                 <Trash2 size={18} />
                               </button>
                             </div>
@@ -658,38 +678,27 @@ const InventoryPage = () => {
 
           <div className="pagination">
             <div className="pagination-info">
-              {t.lang === 'EN' ? 'Showing' : 'Menampilkan'} {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, filtered.length)} {t.general.of} {filtered.length} {t.lang === 'EN' ? 'products' : 'produk'}
+              {t.lang === 'EN' ? 'Showing' : 'Menampilkan'}{' '}
+              {filtered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, filtered.length)}{' '}
+              {t.general.of} {filtered.length}{' '}
+              {t.lang === 'EN' ? 'products' : 'produk'}
             </div>
             <div className="pagination-btns">
-              <button
-                className="page-btn"
-                onClick={() => goTo(currentPage - 1)}
-                disabled={currentPage === 1}
-              >
+              <button className="page-btn" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 1}>
                 <ChevronLeft size={15} />
               </button>
-
               {(() => {
-                let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
-                let end = Math.min(totalPages, start + 2);
+                const start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+                const end   = Math.min(totalPages, start + 2);
                 const pages = [];
                 for (let i = start; i <= end; i++) pages.push(i);
                 return pages.map(p => (
-                  <button
-                    key={p}
-                    className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`}
-                    onClick={() => goTo(p)}
-                  >
+                  <button key={p} className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`} onClick={() => goTo(p)}>
                     {p}
                   </button>
                 ));
               })()}
-
-              <button
-                className="page-btn"
-                onClick={() => goTo(currentPage + 1)}
-                disabled={currentPage === totalPages}
-              >
+              <button className="page-btn" onClick={() => goTo(currentPage + 1)} disabled={currentPage === totalPages}>
                 <ChevronRight size={15} />
               </button>
             </div>
@@ -707,9 +716,9 @@ const InventoryPage = () => {
         t={t}
         isDarkMode={isDarkMode}
         onShowAlert={showAlert}
+        allProducts={inventory}
       />
 
-      {/* FIX: gunakan closeAlert yang bersih, bukan spread state lama */}
       <AlertModal
         isOpen={alertConfig.isOpen}
         onClose={closeAlert}

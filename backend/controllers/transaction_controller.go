@@ -16,7 +16,7 @@ func CreateTransaction(c *gin.Context) {
 		PaymentMethod string  `json:"payment_method" binding:"required"`
 		CustomerName  string  `json:"customer_name"`
 		Pay           float64 `json:"pay" binding:"required"`
-		Items []struct {
+		Items         []struct {
 			ProductID int64 `json:"product_id"`
 			Qty       int   `json:"qty"`
 		} `json:"items" binding:"required"`
@@ -27,7 +27,7 @@ func CreateTransaction(c *gin.Context) {
 		return
 	}
 
-	// 🔥 ambil user_id dari JWT
+	// Ambil user_id dari JWT
 	userIDValue, exists := c.Get("user_id")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -40,7 +40,7 @@ func CreateTransaction(c *gin.Context) {
 	var subTotal float64
 	var details []models.TransactionDetail
 
-	// ambil last id untuk invoice
+	// Ambil last id untuk invoice number
 	var last models.Transaction
 	config.DB.Order("id desc").First(&last)
 	invoice := fmt.Sprintf("ORD-%d", last.ID+1)
@@ -48,17 +48,32 @@ func CreateTransaction(c *gin.Context) {
 	for _, item := range req.Items {
 
 		var product models.Product
-		if err := db.First(&product, item.ProductID).Error; err != nil {
+		if err := db.Where("id = ? AND deleted_at IS NULL", item.ProductID).First(&product).Error; err != nil {
 			db.Rollback()
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Product not found"})
 			return
 		}
 
-		if product.Stock < item.Qty {
-			db.Rollback()
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Stock not enough"})
-			return
+		// ── Cek & kurangi stock hanya jika LIMITED ──────────────────
+		// Jika UNLIMITED: skip pengecekan stock, tidak kurangi stock sama sekali
+		if product.Status == "limited" {
+			if product.Stock < item.Qty {
+				db.Rollback()
+				c.JSON(http.StatusBadRequest, gin.H{
+					"error": fmt.Sprintf("Stock produk '%s' tidak cukup (tersedia: %d, diminta: %d)",
+						product.ProductName, product.Stock, item.Qty),
+				})
+				return
+			}
+			// Kurangi stock hanya untuk produk limited
+			product.Stock -= item.Qty
+			if err := db.Model(&product).Update("stock", product.Stock).Error; err != nil {
+				db.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update stock: " + err.Error()})
+				return
+			}
 		}
+		// unlimited → stock tidak disentuh sama sekali
 
 		itemSubTotal := float64(item.Qty) * product.Price
 		subTotal += itemSubTotal
@@ -69,13 +84,10 @@ func CreateTransaction(c *gin.Context) {
 			Price:     product.Price,
 			SubTotal:  itemSubTotal,
 		})
-
-		product.Stock -= item.Qty
-		db.Save(&product)
 	}
 
-	tax := subTotal * 0.10
-	total := subTotal + tax
+	tax    := subTotal * 0.10
+	total  := subTotal + tax
 	change := req.Pay - total
 
 	if change < 0 {
@@ -93,7 +105,7 @@ func CreateTransaction(c *gin.Context) {
 		Return:        change,
 		PaymentMethod: req.PaymentMethod,
 		CustomerName:  req.CustomerName,
-		UserID:        userID, // 🔥 dari token
+		UserID:        userID,
 	}
 
 	if err := db.Create(&transaction).Error; err != nil {

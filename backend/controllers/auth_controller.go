@@ -61,10 +61,11 @@ func Login(c *gin.Context) {
 		"message": "Login success",
 		"token":   tokenString,
 		"user": gin.H{
-			"id":        user.ID,
-			"user_name": user.UserName,
-			"email":     user.Email,
-			"role":      user.Role,
+			"id":         user.ID,
+			"user_name":  user.UserName,
+			"email":      user.Email,
+			"role":       user.Role,
+			"created_at": user.CreatedAt,
 		},
 	})
 }

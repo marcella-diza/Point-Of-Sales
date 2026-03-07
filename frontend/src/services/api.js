@@ -241,3 +241,32 @@ export const resetPassword = async (email, otp, new_password) => {
   }
   return response.json();
 };
+
+export const getProfile = async () => {
+  const response = await fetch(`${BASE_URL}/profile`, {
+    headers: {
+      'Authorization': `Bearer ${getToken()}`,
+    },
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ error: 'Failed to fetch profile' }));
+    throw new Error(errorData.error || 'Failed to fetch profile');
+  }
+  return response.json();
+};
+
+export const updateProfile = async (payload) => {
+  const response = await fetch(`${BASE_URL}/profile`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${getToken()}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ error: 'Failed to update profile' }));
+    throw new Error(errorData.error || 'Failed to update profile');
+  }
+  return response.json();
+};

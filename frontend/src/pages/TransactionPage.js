@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import { Search, Plus, Minus, Trash2, ShoppingCart, X, Banknote, QrCode, User, Loader2, AlertCircle, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -91,10 +90,8 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
     setAmountStr(raw ? parseInt(raw).toLocaleString('id-ID') : '');
   };
 
-  // FIX: Customer name — hanya huruf (a-z, A-Z) dan spasi
   const handleCustomerNameChange = (e) => {
     const val = e.target.value;
-    // Izinkan huruf (termasuk huruf beraksent), spasi — tolak angka & simbol
     const filtered = val.replace(/[^a-zA-ZÀ-ÿ\s]/g, '');
     setCustomerName(filtered);
   };
@@ -129,18 +126,15 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
         </div>
 
         <div className="pay-modal-body">
-          {/* Left: order summary */}
           <div className="pay-left">
             <p className="pay-section-label">{t.transaction.order_summary}</p>
             <div className="pay-items-list">
               {cart.map(item => (
                 <div key={item.id} className="pay-item-row">
                   <div className="pay-item-img">
-                    {item.image ? (
-                      <img src={getImageUrl(item.image)} alt={item.name} />
-                    ) : (
-                      <div className="product-img-placeholder" />
-                    )}
+                    {item.image
+                      ? <img src={getImageUrl(item.image)} alt={item.name} />
+                      : <div className="product-img-placeholder" />}
                   </div>
                   <div className="pay-item-info">
                     <span className="pay-item-name">{item.name}</span>
@@ -167,7 +161,6 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
 
           <div className="pay-col-divider" />
 
-          {/* Right: payment inputs */}
           <div className="pay-right">
             <p className="pay-section-label">{t.transaction.payment_details}</p>
 
@@ -234,7 +227,6 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
               <label>{t.transaction.customer_name}</label>
               <div className="pay-name-wrap">
                 <User size={15} className="pay-name-icon" />
-                {/* FIX: pakai handleCustomerNameChange — hanya terima huruf */}
                 <input
                   type="text"
                   placeholder={t.transaction.input_customer_name}
@@ -265,25 +257,18 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
 const ReceiptModal = ({ isOpen, onClose, data, t }) => {
   if (!isOpen || !data) return null;
 
-  // Cetak struk sebagai PDF 80mm langsung — tidak lewat dialog print Chrome
   const handlePrint = () => {
     const isEN = t.lang === 'EN';
     const formatRp = (v) => 'Rp ' + Math.floor(v || 0).toLocaleString('id-ID');
 
-    // Ukuran kertas thermal 80mm, tinggi dihitung otomatis dari konten
-    const pageW = 80;   // mm
-    const margin = 5;   // mm kiri & kanan
+    const pageW    = 80;
+    const margin   = 5;
     const contentW = pageW - margin * 2;
-    const lineH  = 4.5; // mm per baris normal
-    const smallH = 3.8; // mm per baris kecil
+    const lineH    = 4.5;
+    const smallH   = 3.8;
 
-    // ── Hitung tinggi halaman dari jumlah item ──────────────────
-    const itemCount  = data.items.length;
-    const pageH = 20                    // header
-                + 18                   // info (date/customer/payment)
-                + itemCount * 11       // setiap item: nama + harga (2 baris)
-                + 28                   // total section
-                + 20;                  // footer
+    const itemCount = data.items.length;
+    const pageH = 20 + 18 + itemCount * 11 + 28 + 20;
 
     const doc = new jsPDF({
       unit: 'mm',
@@ -293,7 +278,6 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
 
     let y = margin;
 
-    // ── Helper functions ─────────────────────────────────────────
     const center = (text, yPos, size = 9, bold = false) => {
       doc.setFontSize(size);
       doc.setFont('courier', bold ? 'bold' : 'normal');
@@ -317,36 +301,28 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
       doc.line(margin, yPos, pageW - margin, yPos);
     };
 
-    // ── Header ───────────────────────────────────────────────────
     center('POS ANTIGRAVITY', y + 5, 13, true);
     center('E-Mart Tower, Lantai 10', y + 10, 8);
     center('Jakarta, Indonesia', y + 14, 8);
     y += 17;
     solidLine(y); y += 3;
 
-    // ── Info ─────────────────────────────────────────────────────
-    row(isEN ? 'Date:' : 'Tanggal:', data.date, y, 8); y += lineH;
-    row(isEN ? 'Customer:' : 'Pelanggan:', data.customerName, y, 8); y += lineH;
-    row(isEN ? 'Payment:' : 'Pembayaran:', data.method, y, 8); y += lineH;
+    row(isEN ? 'Date:'     : 'Tanggal:',    data.date,         y, 8); y += lineH;
+    row(isEN ? 'Customer:' : 'Pelanggan:',  data.customerName, y, 8); y += lineH;
+    row(isEN ? 'Payment:'  : 'Pembayaran:', data.method,       y, 8); y += lineH;
     dashedLine(y); y += 3;
 
-    // ── Items ────────────────────────────────────────────────────
     data.items.forEach(item => {
-      // Baris 1: nama + qty
       doc.setFontSize(8.5);
       doc.setFont('courier', 'bold');
-      // Potong nama jika terlalu panjang
       const maxNameW = contentW - 8;
       let name = item.name;
-      while (doc.getTextWidth(name) > maxNameW && name.length > 1) {
-        name = name.slice(0, -1);
-      }
+      while (doc.getTextWidth(name) > maxNameW && name.length > 1) name = name.slice(0, -1);
       if (name !== item.name) name += '.';
       doc.text(name, margin, y);
       doc.text(`x${item.qty}`, pageW - margin, y, { align: 'right' });
       y += smallH;
 
-      // Baris 2: harga satuan + subtotal (indent)
       doc.setFontSize(7.5);
       doc.setFont('courier', 'normal');
       doc.text(formatRp(item.price), margin + 3, y);
@@ -355,122 +331,117 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
     });
 
     dashedLine(y); y += 3;
-
-    // ── Totals ───────────────────────────────────────────────────
-    row('Subtotal', formatRp(data.subtotal), y, 8); y += lineH;
-    row(`${isEN ? 'Tax' : 'Pajak'} (10%)`, formatRp(data.tax), y, 8); y += lineH;
+    row('Subtotal',                          formatRp(data.subtotal), y, 8);  y += lineH;
+    row(`${isEN ? 'Tax' : 'Pajak'} (10%)`,  formatRp(data.tax),      y, 8);  y += lineH;
     dashedLine(y); y += 3;
     row('TOTAL', formatRp(data.total), y, 10, true); y += lineH + 1;
     dashedLine(y); y += 3;
 
-    // ── Payment ──────────────────────────────────────────────────
-    row(isEN ? 'Amount Paid:' : 'Dibayar:', formatRp(data.paid), y, 8); y += lineH;
-    row(isEN ? 'Change:' : 'Kembalian:', formatRp(data.change), y, 8); y += lineH;
+    row(isEN ? 'Amount Paid:' : 'Dibayar:',   formatRp(data.paid),   y, 8); y += lineH;
+    row(isEN ? 'Change:'      : 'Kembalian:', formatRp(data.change),  y, 8); y += lineH;
     solidLine(y); y += 4;
 
-    // ── Footer ───────────────────────────────────────────────────
     center(isEN ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian!', y, 8, true);
     y += lineH;
     center(isEN ? 'Please come again' : 'Datang kembali ya', y, 7.5);
 
-    // ── Save PDF ─────────────────────────────────────────────────
     doc.save(`Receipt_${data.date.replace(/[: ]/g, '-')}.pdf`);
   };
 
   return (
     <div className="modal-overlay receipt-overlay">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="receipt-modal-container"
-        >
-          <div className="receipt-paper" id="printable-receipt">
-            <div className="receipt-header">
-              <h3>POS ANTIGRAVITY</h3>
-              <p>E-Mart Tower, Lantai 10</p>
-              <p>Jakarta, Indonesia</p>
-              <div className="receipt-divider-thick" />
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="receipt-modal-container"
+      >
+        <div className="receipt-paper" id="printable-receipt">
+          <div className="receipt-header">
+            <h3>POS ANTIGRAVITY</h3>
+            <p>E-Mart Tower, Lantai 10</p>
+            <p>Jakarta, Indonesia</p>
+            <div className="receipt-divider-thick" />
+          </div>
+
+          <div className="receipt-info">
+            <div className="info-row">
+              <span>{t.lang === 'EN' ? 'Date' : 'Tanggal'}:</span>
+              <span>{data.date}</span>
             </div>
-
-            <div className="receipt-info">
-              <div className="info-row">
-                <span>{t.lang === 'EN' ? 'Date' : 'Tanggal'}:</span>
-                <span>{data.date}</span>
-              </div>
-              <div className="info-row">
-                <span>{t.transaction.customer_name}:</span>
-                <span>{data.customerName}</span>
-              </div>
-              <div className="info-row">
-                <span>{t.transaction.payment_method}:</span>
-                <span>{data.method}</span>
-              </div>
+            <div className="info-row">
+              <span>{t.transaction.customer_name}:</span>
+              <span>{data.customerName}</span>
             </div>
+            <div className="info-row">
+              <span>{t.transaction.payment_method}:</span>
+              <span>{data.method}</span>
+            </div>
+          </div>
 
-            <div className="receipt-divider" />
+          <div className="receipt-divider" />
 
-            <div className="receipt-items">
-              {data.items.map((item, idx) => (
-                <div key={idx} className="receipt-item">
-                  <div className="item-name-qty">
-                    <span className="receipt-item-name">{item.name}</span>
-                    <span>x{item.qty}</span>
-                  </div>
-                  <div className="item-price-row">
-                    <span>{formatRupiah(item.price)}</span>
-                    <span>{formatRupiah(item.price * item.qty)}</span>
-                  </div>
+          <div className="receipt-items">
+            {data.items.map((item, idx) => (
+              <div key={idx} className="receipt-item">
+                <div className="item-name-qty">
+                  <span className="receipt-item-name">{item.name}</span>
+                  <span>x{item.qty}</span>
                 </div>
-              ))}
+                <div className="item-price-row">
+                  <span>{formatRupiah(item.price)}</span>
+                  <span>{formatRupiah(item.price * item.qty)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="receipt-divider" />
+
+          <div className="receipt-totals">
+            <div className="total-row">
+              <span>{t.transaction.subtotal}</span>
+              <span>{formatRupiah(data.subtotal)}</span>
             </div>
-
-            <div className="receipt-divider" />
-
-            <div className="receipt-totals">
-              <div className="total-row">
-                <span>{t.transaction.subtotal}</span>
-                <span>{formatRupiah(data.subtotal)}</span>
-              </div>
-              <div className="total-row">
-                <span>{t.transaction.tax} (10%)</span>
-                <span>{formatRupiah(data.tax)}</span>
-              </div>
-              <div className="total-row grand-total">
-                <span>TOTAL</span>
-                <span>{formatRupiah(data.total)}</span>
-              </div>
+            <div className="total-row">
+              <span>{t.transaction.tax} (10%)</span>
+              <span>{formatRupiah(data.tax)}</span>
             </div>
-
-            <div className="receipt-divider" />
-
-            <div className="receipt-payments">
-              <div className="info-row">
-                <span>{t.transaction.amount_paid}</span>
-                <span>{formatRupiah(data.paid)}</span>
-              </div>
-              <div className="info-row">
-                <span>{t.transaction.change}</span>
-                <span>{formatRupiah(data.change)}</span>
-              </div>
-            </div>
-
-            <div className="receipt-footer">
-              <div className="receipt-divider-thick" />
-              <p>{t.lang === 'EN' ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian Anda!'}</p>
-              <p>{t.lang === 'EN' ? 'Please come again' : 'Datang kembali ya'}</p>
+            <div className="total-row grand-total">
+              <span>TOTAL</span>
+              <span>{formatRupiah(data.total)}</span>
             </div>
           </div>
 
-          <div className="receipt-actions">
-            <button className="btn-print-receipt" onClick={handlePrint}>
-              {t.transaction.print_receipt}
-            </button>
-            <button className="btn-close-receipt" onClick={onClose}>
-              {t.transaction.done}
-            </button>
+          <div className="receipt-divider" />
+
+          <div className="receipt-payments">
+            <div className="info-row">
+              <span>{t.transaction.amount_paid}</span>
+              <span>{formatRupiah(data.paid)}</span>
+            </div>
+            <div className="info-row">
+              <span>{t.transaction.change}</span>
+              <span>{formatRupiah(data.change)}</span>
+            </div>
           </div>
-        </motion.div>
-      </div>
+
+          <div className="receipt-footer">
+            <div className="receipt-divider-thick" />
+            <p>{t.lang === 'EN' ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian Anda!'}</p>
+            <p>{t.lang === 'EN' ? 'Please come again' : 'Datang kembali ya'}</p>
+          </div>
+        </div>
+
+        <div className="receipt-actions">
+          <button className="btn-print-receipt" onClick={handlePrint}>
+            {t.transaction.print_receipt}
+          </button>
+          <button className="btn-close-receipt" onClick={onClose}>
+            {t.transaction.done}
+          </button>
+        </div>
+      </motion.div>
+    </div>
   );
 };
 
@@ -490,22 +461,24 @@ const SuccessToast = ({ show, t }) => (
   </AnimatePresence>
 );
 
-/* ── Main Page ── */
+/* ══════════════════════════════════════════════
+   MAIN PAGE
+══════════════════════════════════════════════ */
 const TransactionPage = () => {
   const { isDarkMode } = useTheme();
-  const [products,         setProducts]         = useState([]);
-  const [loading,          setLoading]          = useState(true);
-  const [error,            setError]            = useState(null);
-  const [searchTerm,       setSearchTerm]       = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [cart,             setCart]             = useState([]);
-  const [payModalOpen,     setPayModalOpen]     = useState(false);
-  const [showToast,        setShowToast]        = useState(false);
-  const [isProcessing,     setIsProcessing]     = useState(false);
-  const [currentPage,      setCurrentPage]      = useState(1);
-  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
-  const [lastTransaction,  setLastTransaction]  = useState(null);
-  const [cartOpen,         setCartOpen]         = useState(false);
+  const [products,          setProducts]         = useState([]);
+  const [loading,           setLoading]          = useState(true);
+  const [error,             setError]            = useState(null);
+  const [searchTerm,        setSearchTerm]       = useState('');
+  const [selectedCategory,  setSelectedCategory] = useState('All');
+  const [cart,              setCart]             = useState([]);
+  const [payModalOpen,      setPayModalOpen]     = useState(false);
+  const [showToast,         setShowToast]        = useState(false);
+  const [isProcessing,      setIsProcessing]     = useState(false);
+  const [currentPage,       setCurrentPage]      = useState(1);
+  const [receiptModalOpen,  setReceiptModalOpen] = useState(false);
+  const [lastTransaction,   setLastTransaction]  = useState(null);
+  const [cartOpen,          setCartOpen]         = useState(false);
   const [lang, setLangState] = useState(getLanguage());
 
   const [alertOpen,    setAlertOpen]    = useState(false);
@@ -527,7 +500,7 @@ const TransactionPage = () => {
   const t = { ...translations[lang], lang };
 
   const getProductsPerPage = () => {
-    if (window.innerWidth <= 640) return 6;
+    if (window.innerWidth <= 640)  return 6;
     if (window.innerWidth <= 1024) return 12;
     return 8;
   };
@@ -548,11 +521,7 @@ const TransactionPage = () => {
   useEffect(() => { fetchProducts(); }, []);
 
   useEffect(() => {
-    if (cartOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = cartOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [cartOpen]);
 
@@ -564,14 +533,13 @@ const TransactionPage = () => {
       setError(null);
     } catch (err) {
       setError(lang === 'ID' ? 'Gagal memuat produk' : 'Failed to load products');
-      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSearchChange    = (val) => { setSearchTerm(val); setCurrentPage(1); };
-  const handleCategoryChange  = (cat) => { setSelectedCategory(cat); setCurrentPage(1); };
+  const handleSearchChange   = (val) => { setSearchTerm(val);       setCurrentPage(1); };
+  const handleCategoryChange = (cat) => { setSelectedCategory(cat); setCurrentPage(1); };
 
   const filteredProducts = products.filter(p => {
     const uiCategory = CAT_MAP[p.category] || p.category;
@@ -588,10 +556,19 @@ const TransactionPage = () => {
     if (pageNumber >= 1 && pageNumber <= totalPages) setCurrentPage(pageNumber);
   };
 
+  // ─── Helper: apakah produk unlimited? ─────────────────────────
+  const isUnlimited = (product) => (product.status || 'unlimited') === 'unlimited';
+
+  // ─── addToCart ─────────────────────────────────────────────────
+  // unlimited → tidak ada cek stock sama sekali, langsung masuk cart
+  // limited   → cek stock seperti sebelumnya
   const addToCart = (product) => {
-    const existing = cart.find(item => item.id === product.id);
+    const unlimited = isUnlimited(product);
+    const existing  = cart.find(item => item.id === product.id);
+
     if (existing) {
-      if (existing.qty >= product.stock) {
+      // unlimited: tambah terus tanpa batas
+      if (!unlimited && existing.qty >= product.stock) {
         showAlert(
           lang === 'ID' ? 'Peringatan' : 'Warning',
           lang === 'ID' ? 'Batas stok tercapai' : 'Stock limit reached'
@@ -602,7 +579,8 @@ const TransactionPage = () => {
         item.id === product.id ? { ...item, qty: item.qty + 1 } : item
       ));
     } else {
-      if (product.stock <= 0) {
+      // limited + stock 0 → tolak
+      if (!unlimited && product.stock <= 0) {
         showAlert(
           lang === 'ID' ? 'Stok Habis' : 'Out of Stock',
           lang === 'ID' ? 'Produk ini sudah habis' : 'This product is out of stock'
@@ -610,22 +588,26 @@ const TransactionPage = () => {
         return;
       }
       setCart([...cart, {
-        id: product.id,
-        name: product.product_name,
-        price: product.price,
-        qty: 1,
-        image: product.image,
-        stock: product.stock
+        id:        product.id,
+        name:      product.product_name,
+        price:     product.price,
+        qty:       1,
+        image:     product.image,
+        stock:     product.stock,
+        status:    product.status || 'unlimited', // simpan status di cart
       }]);
     }
   };
 
+  // ─── updateQty ─────────────────────────────────────────────────
   const updateQty = (id, delta) => {
     setCart(prev => prev.map(item => {
       if (item.id !== id) return item;
-      const newQty = item.qty + delta;
+      const newQty    = item.qty + delta;
+      const unlimited = (item.status || 'unlimited') === 'unlimited';
       if (newQty < 1) return item;
-      if (newQty > item.stock) {
+      // unlimited: tidak ada batas atas
+      if (!unlimited && newQty > item.stock) {
         showAlert(
           lang === 'ID' ? 'Peringatan' : 'Warning',
           lang === 'ID' ? 'Batas stok tercapai' : 'Stock limit reached'
@@ -636,11 +618,14 @@ const TransactionPage = () => {
     }));
   };
 
+  // ─── handleQtyInput ────────────────────────────────────────────
   const handleQtyInput = (id, rawValue) => {
     const numVal = parseInt(rawValue.replace(/\D/g, '')) || 1;
     setCart(prev => prev.map(item => {
       if (item.id !== id) return item;
-      if (numVal > item.stock) {
+      const unlimited = (item.status || 'unlimited') === 'unlimited';
+      // unlimited: terima nilai berapapun
+      if (!unlimited && numVal > item.stock) {
         showAlert(
           lang === 'ID' ? 'Peringatan' : 'Warning',
           lang === 'ID' ? `Stok tersedia hanya ${item.stock}` : `Available stock is only ${item.stock}`
@@ -662,25 +647,23 @@ const TransactionPage = () => {
       setIsProcessing(true);
       const payload = {
         payment_method: payData.method.toLowerCase(),
-        customer_name: toTitleCase(payData.customerName),
-        pay: parseFloat(payData.paid) || total,
+        customer_name:  toTitleCase(payData.customerName),
+        pay:            parseFloat(payData.paid) || total,
         items: cart.map(item => ({
           product_id: parseInt(item.id),
-          qty: item.qty
-        }))
+          qty:        item.qty,
+        })),
       };
       await createTransaction(payload);
 
-      const now = new Date();
+      const now     = new Date();
       const dateStr = `${now.getDate()}-${now.getMonth() + 1}-${now.getFullYear()} ${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
 
       setLastTransaction({
         ...payData,
         items: [...cart],
-        subtotal,
-        tax,
-        total,
-        date: dateStr
+        subtotal, tax, total,
+        date: dateStr,
       });
 
       setPayModalOpen(false);
@@ -753,22 +736,24 @@ const TransactionPage = () => {
                 </div>
               ) : (
                 currentProducts.map(product => {
-                  const uiCategory = CAT_MAP[product.category] || product.category;
+                  const uiCategory  = CAT_MAP[product.category] || product.category;
+                  const unlimited   = isUnlimited(product);
+                  // Card tidak-bisa-diklik hanya jika LIMITED dan stock = 0
+                  const isOutOfStock = !unlimited && product.stock <= 0;
+
                   return (
                     <motion.div
                       layout
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       key={product.id}
-                      className={`product-card ${product.stock <= 0 ? 'out-of-stock' : ''}`}
-                      onClick={() => product.stock > 0 && addToCart(product)}
+                      className={`product-card ${isOutOfStock ? 'out-of-stock' : ''}`}
+                      onClick={() => !isOutOfStock && addToCart(product)}
                     >
                       <div className="product-image">
-                        {product.image ? (
-                          <img src={getImageUrl(product.image)} alt={product.product_name} />
-                        ) : (
-                          <div className="product-img-placeholder" />
-                        )}
+                        {product.image
+                          ? <img src={getImageUrl(product.image)} alt={product.product_name} />
+                          : <div className="product-img-placeholder" />}
                       </div>
                       <div className="product-info">
                         <span className={`prod-cat-badge ${CAT_CLASS[uiCategory] || ''}`}>
@@ -777,7 +762,17 @@ const TransactionPage = () => {
                         <h4>{product.product_name}</h4>
                         <div className="product-meta">
                           <span className="price">{formatRupiah(product.price)}</span>
-                          <span className="stock">{t.transaction.categories.stock}: {product.stock}</span>
+                          {/* ── Stock display: unlimited → label + badge, limited → angka ── */}
+                          {unlimited ? (
+                            <span className="stock-unlimited-wrap">
+                              <span className="stock">{t.transaction.categories.stock}:</span>
+                              <span className="stock-unlimited-badge">∞ Unlimited</span>
+                            </span>
+                          ) : (
+                            <span className={`stock ${product.stock <= 0 ? 'stock-out' : product.stock <= 10 ? 'stock-low' : ''}`}>
+                              {t.transaction.categories.stock}: {product.stock}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </motion.div>
@@ -792,8 +787,8 @@ const TransactionPage = () => {
                   <ChevronLeft size={15} />
                 </button>
                 {(() => {
-                  let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
-                  let end   = Math.min(totalPages, start + 2);
+                  const start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+                  const end   = Math.min(totalPages, start + 2);
                   const pages = [];
                   for (let i = start; i <= end; i++) pages.push(i);
                   return pages.map(p => (
@@ -843,11 +838,9 @@ const TransactionPage = () => {
                   className="cart-item"
                 >
                   <div className="item-img">
-                    {item.image ? (
-                      <img src={getImageUrl(item.image)} alt={item.name} />
-                    ) : (
-                      <div className="product-img-placeholder" />
-                    )}
+                    {item.image
+                      ? <img src={getImageUrl(item.image)} alt={item.name} />
+                      : <div className="product-img-placeholder" />}
                   </div>
                   <div className="item-details">
                     <h5>{item.name}</h5>

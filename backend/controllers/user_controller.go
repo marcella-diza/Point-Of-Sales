@@ -172,8 +172,7 @@ func UpdateUser(c *gin.Context) {
 		user.Password = string(hashedPassword)
 	}
 
-	loc, _ := time.LoadLocation("Asia/Jakarta")
-	now := time.Now().In(loc)
+	now := time.Now()
 	user.UpdatedAt = &now
 
 	if err := config.DB.Save(&user).Error; err != nil {
@@ -205,8 +204,7 @@ func DeleteUser(c *gin.Context) {
 		return
 	}
 
-	loc, _ := time.LoadLocation("Asia/Jakarta")
-	now := time.Now().In(loc)
+	now := time.Now()
 
 	// Soft delete: isi deleted_at saja, jangan hapus row
 	if err := config.DB.Model(&user).

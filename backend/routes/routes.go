@@ -22,7 +22,7 @@ func SetupRoutes(r *gin.Engine) {
 	protected.Use(middleware.AuthMiddleware())
 
 	// =========================
-	// DASHBOARD (admin only)
+	// DASHBOARD (admin + cashier)
 	// =========================
 	protected.GET("/dashboard",
 		middleware.RoleMiddleware("admin", "cashier"),
@@ -30,7 +30,7 @@ func SetupRoutes(r *gin.Engine) {
 	)
 
 	// =========================
-	// TRANSACTION (cashier + admin)
+	// TRANSACTION (admin + cashier)
 	// =========================
 	protected.POST("/transactions",
 		middleware.RoleMiddleware("admin", "cashier"),
@@ -38,16 +38,13 @@ func SetupRoutes(r *gin.Engine) {
 	)
 
 	// =========================
-	// REPORT (admin only)
+	// REPORT (admin + cashier)
+	// FIX: /reports/summary harus SEBELUM /reports/:id
+	// agar Gin tidak salah parse "summary" sebagai nilai :id
 	// =========================
 	protected.GET("/reports",
 		middleware.RoleMiddleware("admin", "cashier"),
 		controllers.GetReports,
-	)
-
-	protected.GET("/reports/:id",
-		middleware.RoleMiddleware("admin", "cashier"),
-		controllers.GetReportByID,
 	)
 
 	protected.GET("/reports/summary",
@@ -55,12 +52,29 @@ func SetupRoutes(r *gin.Engine) {
 		controllers.GetReportSummary,
 	)
 
+	protected.GET("/reports/:id",
+		middleware.RoleMiddleware("admin", "cashier"),
+		controllers.GetReportByID,
+	)
+
 	// =========================
-	// PRODUCT (admin only)
+	// PRODUCT (admin + cashier read, admin write)
+	// FIX: /products/next-sku harus SEBELUM /products/:id
+	// agar Gin tidak salah parse "next-sku" sebagai nilai :id
 	// =========================
 	protected.GET("/products",
 		middleware.RoleMiddleware("admin", "cashier"),
 		controllers.GetProducts,
+	)
+
+	protected.GET("/products/next-sku",
+		middleware.RoleMiddleware("admin"),
+		controllers.GetNextSKU,
+	)
+
+	protected.GET("/products/:id",
+		middleware.RoleMiddleware("admin", "cashier"),
+		controllers.GetProductByID,
 	)
 
 	protected.POST("/products",
@@ -91,13 +105,19 @@ func SetupRoutes(r *gin.Engine) {
 		controllers.CreateUser,
 	)
 
+	protected.PUT("/users/:id",
+		middleware.RoleMiddleware("admin"),
+		controllers.UpdateUser,
+	)
+
 	protected.DELETE("/users/:id",
 		middleware.RoleMiddleware("admin"),
 		controllers.DeleteUser,
 	)
 
-	protected.PUT("/users/:id",
-		middleware.RoleMiddleware("admin"),
-		controllers.UpdateUser,
-	)
+	// =========================
+	// PROFILE (semua user yang login)
+	// =========================
+	protected.GET("/profile", controllers.GetProfile)
+	protected.PUT("/profile", controllers.UpdateProfile)
 }

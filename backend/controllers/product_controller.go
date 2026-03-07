@@ -43,22 +43,74 @@ var allowedImageExts = map[string]bool{
 	".heif": true,
 }
 
-// isAllowedImage: cek apakah ekstensi file termasuk format gambar yang didukung
 func isAllowedImage(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))
 	return allowedImageExts[ext]
 }
 
-// removeOldImages: hapus semua file lama dengan nama produk yang sama
-// (apapun ekstensinya) agar tidak ada sisa file format lama
 func removeOldImages(uploadDir, cleanProductName, keepFile string) {
 	for ext := range allowedImageExts {
 		candidate := filepath.Join(uploadDir, cleanProductName+ext)
-		// Jangan hapus file yang baru saja disimpan
 		if candidate != keepFile {
-			os.Remove(candidate) // best-effort, abaikan error
+			os.Remove(candidate)
 		}
 	}
+}
+
+// categoryPrefix: mapping category → prefix SKU
+var categoryPrefix = map[string]string{
+	"food":    "FOOD",
+	"drink":   "DRNK",
+	"snack":   "SNCK",
+	"dessert": "DSRT",
+}
+
+// generateSKU: buat SKU otomatis berdasarkan category
+// Format: PREFIX-N  (N = max existing number + 1)
+func generateSKU(category string) (string, error) {
+	prefix, ok := categoryPrefix[strings.ToLower(category)]
+	if !ok {
+		prefix = "PROD"
+	}
+
+	// Ambil semua SKU yang diawali prefix ini (termasuk yang sudah di-soft-delete
+	// agar nomor tidak terpakai ulang)
+	var skus []string
+	config.DB.Model(&models.Product{}).
+		Where("sku LIKE ?", prefix+"-%").
+		Pluck("sku", &skus)
+
+	maxNum := 0
+	for _, sku := range skus {
+		// SKU format: PREFIX-N
+		parts := strings.SplitN(sku, "-", 2)
+		if len(parts) == 2 {
+			n, err := strconv.Atoi(parts[1])
+			if err == nil && n > maxNum {
+				maxNum = n
+			}
+		}
+	}
+
+	candidate := fmt.Sprintf("%s-%d", prefix, maxNum+1)
+
+	// Pastikan tidak collision (meskipun sangat kecil kemungkinannya)
+	var count int64
+	config.DB.Model(&models.Product{}).
+		Where("sku = ?", candidate).
+		Count(&count)
+	if count > 0 {
+		// Fallback: cari nomor berikutnya yang benar-benar kosong
+		for i := maxNum + 2; i < maxNum+1000; i++ {
+			candidate = fmt.Sprintf("%s-%d", prefix, i)
+			config.DB.Model(&models.Product{}).Where("sku = ?", candidate).Count(&count)
+			if count == 0 {
+				break
+			}
+		}
+	}
+
+	return candidate, nil
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -77,7 +129,7 @@ func GetProducts(c *gin.Context) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// GET /products/:id  — hanya yang aktif
+// GET /products/:id
 // ─────────────────────────────────────────────────────────────
 func GetProductByID(c *gin.Context) {
 	id := c.Param("id")
@@ -92,14 +144,42 @@ func GetProductByID(c *gin.Context) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// GET /products/next-sku?category=food
+// Kembalikan SKU berikutnya untuk category tertentu (preview di frontend)
+// ─────────────────────────────────────────────────────────────
+func GetNextSKU(c *gin.Context) {
+	category := strings.ToLower(c.Query("category"))
+	if category == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "category is required"})
+		return
+	}
+	sku, err := generateSKU(category)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"sku": sku})
+}
+
+// ─────────────────────────────────────────────────────────────
 // POST /products  — buat produk baru
-// Cek duplikat nama hanya di produk aktif
 // ─────────────────────────────────────────────────────────────
 func CreateProduct(c *gin.Context) {
 	productName := c.PostForm("product_name")
 	priceStr    := c.PostForm("price")
-	category    := c.PostForm("category")
+	category    := strings.ToLower(c.PostForm("category"))
 	stockStr    := c.PostForm("stock")
+	status      := strings.ToLower(c.PostForm("status"))
+
+	// Default status
+	if status == "" {
+		status = "unlimited"
+	}
+	// Validasi enum status
+	if status != "limited" && status != "unlimited" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "status harus 'limited' atau 'unlimited'"})
+		return
+	}
 
 	price, _ := strconv.ParseFloat(priceStr, 64)
 	stock, _ := strconv.Atoi(stockStr)
@@ -113,23 +193,26 @@ func CreateProduct(c *gin.Context) {
 		return
 	}
 
+	// Auto-generate SKU berdasarkan category
+	sku, err := generateSKU(category)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal generate SKU"})
+		return
+	}
+
 	imagePath := ""
 	file, err := c.FormFile("image")
 	if err == nil {
-		// Validasi ukuran maks 10MB
 		if file.Size > 10*1024*1024 {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Ukuran gambar maksimal 10MB"})
 			return
 		}
-		// Validasi format — terima semua ekstensi gambar umum
 		if !isAllowedImage(file.Filename) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, dll."})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Format gambar tidak didukung"})
 			return
 		}
 		uploadDir := "uploads/products"
-		if _, err := os.Stat(uploadDir); os.IsNotExist(err) {
-			os.MkdirAll(uploadDir, os.ModePerm)
-		}
+		os.MkdirAll(uploadDir, os.ModePerm)
 		ext       := strings.ToLower(filepath.Ext(file.Filename))
 		cleanName := strings.ToLower(strings.ReplaceAll(productName, " ", "-"))
 		filename  := fmt.Sprintf("%s%s", cleanName, ext)
@@ -138,16 +221,17 @@ func CreateProduct(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal simpan gambar"})
 			return
 		}
-		// Hapus semua file lama dengan nama yang sama tapi ekstensi beda
 		removeOldImages(uploadDir, cleanName, fullPath)
 		imagePath = filename
 	}
 
 	product := models.Product{
+		SKU:         sku,
 		ProductName: productName,
 		Image:       imagePath,
 		Price:       price,
 		Category:    category,
+		Status:      status,
 		Stock:       stock,
 		CreatedAt:   time.Now(),
 	}
@@ -173,13 +257,23 @@ func UpdateProduct(c *gin.Context) {
 
 	productName := c.PostForm("product_name")
 	priceStr    := c.PostForm("price")
-	category    := c.PostForm("category")
+	category    := strings.ToLower(c.PostForm("category"))
 	stockStr    := c.PostForm("stock")
+	status      := strings.ToLower(c.PostForm("status"))
+
+	// Default & validasi status
+	if status == "" {
+		status = product.Status // pertahankan status lama jika tidak dikirim
+	}
+	if status != "limited" && status != "unlimited" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "status harus 'limited' atau 'unlimited'"})
+		return
+	}
 
 	price, _ := strconv.ParseFloat(priceStr, 64)
 	stock, _ := strconv.Atoi(stockStr)
 
-	// Cek duplikat nama di produk aktif LAIN (bukan dirinya)
+	// Cek duplikat nama di produk aktif LAIN
 	var dup models.Product
 	if err := config.DB.
 		Where("product_name = ? AND deleted_at IS NULL AND id != ?", productName, product.ID).
@@ -188,23 +282,20 @@ func UpdateProduct(c *gin.Context) {
 		return
 	}
 
+	// SKU tidak berubah saat update — tetap pakai SKU lama
 	imagePath := product.Image
 	file, err := c.FormFile("image")
 	if err == nil {
-		// Validasi ukuran maks 10MB
 		if file.Size > 10*1024*1024 {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Ukuran gambar maksimal 10MB"})
 			return
 		}
-		// Validasi format — terima semua ekstensi gambar umum
 		if !isAllowedImage(file.Filename) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, dll."})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Format gambar tidak didukung"})
 			return
 		}
 		uploadDir := "uploads/products"
-		if _, err := os.Stat(uploadDir); os.IsNotExist(err) {
-			os.MkdirAll(uploadDir, os.ModePerm)
-		}
+		os.MkdirAll(uploadDir, os.ModePerm)
 		ext       := strings.ToLower(filepath.Ext(file.Filename))
 		cleanName := strings.ToLower(strings.ReplaceAll(productName, " ", "-"))
 		filename  := fmt.Sprintf("%s%s", cleanName, ext)
@@ -213,8 +304,6 @@ func UpdateProduct(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal simpan gambar baru"})
 			return
 		}
-		// Hapus semua file lama dengan nama produk ini (apapun ekstensinya)
-		// Menangani kasus ganti format: lama .jpeg baru .png → file .jpeg ikut terhapus
 		removeOldImages(uploadDir, cleanName, newPath)
 		imagePath = filename
 	}
@@ -227,6 +316,7 @@ func UpdateProduct(c *gin.Context) {
 		"image":        imagePath,
 		"price":        price,
 		"category":     category,
+		"status":       status,
 		"stock":        stock,
 		"updated_at":   &now,
 	}).Error; err != nil {
@@ -240,17 +330,11 @@ func UpdateProduct(c *gin.Context) {
 
 // ─────────────────────────────────────────────────────────────
 // DELETE /products/:id  — SOFT DELETE
-//
-// Set deleted_at = now()  →  produk tidak muncul di list.
-// Tidak ada FK violation karena row tidak dihapus dari DB.
-// Nama produk bisa dipakai lagi karena partial unique index
-// hanya berlaku WHERE deleted_at IS NULL.
 // ─────────────────────────────────────────────────────────────
 func DeleteProduct(c *gin.Context) {
 	id := c.Param("id")
 	var product models.Product
 
-	// Hanya izinkan hapus produk yang masih aktif
 	if err := config.DB.
 		Where("id = ? AND deleted_at IS NULL", id).
 		First(&product).Error; err != nil {
@@ -261,24 +345,19 @@ func DeleteProduct(c *gin.Context) {
 	loc, _ := time.LoadLocation("Asia/Jakarta")
 	now := time.Now().In(loc)
 
-	// Soft delete: isi deleted_at
 	if err := config.DB.Model(&product).
 		Update("deleted_at", &now).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus produk: " + err.Error()})
 		return
 	}
 
-	// Hapus file gambar dari disk setelah soft delete berhasil
-	// Gambar tidak perlu lagi karena produk sudah tidak aktif
 	if product.Image != "" {
 		imgPath := product.Image
-		// Normalisasi: jika hanya nama file tanpa folder, tambahkan prefix uploads/products/
 		if !strings.Contains(imgPath, "/") && !strings.Contains(imgPath, string(os.PathSeparator)) {
 			imgPath = filepath.Join("uploads", "products", imgPath)
 		} else {
 			imgPath = strings.TrimPrefix(imgPath, "/")
 		}
-		// Best-effort: abaikan error jika file sudah tidak ada
 		os.Remove(imgPath)
 	}
 
