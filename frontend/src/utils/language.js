@@ -144,7 +144,8 @@ const translations = {
       },
       portion: "portion",
       low_stock: "LOW STOCK",
-      out_of_stock: "OUT OF STOCK"
+      out_of_stock: "OUT OF STOCK",
+      unlimited: "Unlimited",
     },
     user_mgmt: {
       user_management: "User Management",
@@ -378,7 +379,8 @@ const translations = {
       },
       portion: "porsi",
       low_stock: "STOK TERBATAS",
-      out_of_stock: "STOK HABIS"
+      out_of_stock: "STOK HABIS",
+      unlimited: "Tidak Terbatas",
     },
     user_mgmt: {
       user_management: "Manajemen Pengguna",

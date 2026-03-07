@@ -766,7 +766,7 @@ const TransactionPage = () => {
                           {unlimited ? (
                             <span className="stock-unlimited-wrap">
                               <span className="stock">{t.transaction.categories.stock}:</span>
-                              <span className="stock-unlimited-badge">∞ Unlimited</span>
+                              <span className="stock-unlimited-badge">∞ {t.inventory.unlimited}</span>
                             </span>
                           ) : (
                             <span className={`stock ${product.stock <= 0 ? 'stock-out' : product.stock <= 10 ? 'stock-low' : ''}`}>

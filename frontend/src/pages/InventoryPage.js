@@ -323,7 +323,7 @@ const ProductModal = ({ isOpen, onClose, onSave, product, t, isDarkMode, onShowA
                       const val = e.target.value.replace(/\D/g, '');
                       handleChange('stock', val ? parseInt(val) : 0);
                     }}
-                    placeholder={isUnlimited ? '∞  Unlimited' : '0'}
+                    placeholder={isUnlimited ? `∞  ${t.inventory.unlimited}` : '0'}
                     disabled={isUnlimited}
                     className={`no-spinner ${isUnlimited ? 'input-disabled' : ''} ${fieldErrors.stock ? 'input-error' : ''}`}
                   />
@@ -620,7 +620,7 @@ const InventoryPage = () => {
                           {/* Stock: unlimited → badge hijau ∞, limited → angka + indikator */}
                           <td className="col-stock">
                             {isUnlimited ? (
-                              <span className="stock-badge-unlimited">∞ Unlimited</span>
+                              <span className="stock-badge-unlimited">∞ {t.inventory.unlimited}</span>
                             ) : (
                               <div className="stock-status">
                                 <div className="status-dot" style={{ backgroundColor: stockStatus.color }} />
