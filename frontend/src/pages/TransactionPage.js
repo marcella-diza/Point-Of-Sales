@@ -80,8 +80,8 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
 
   if (!isOpen) return null;
 
-  const paid   = parseInt(amountStr.replace(/\D/g, '')) || 0;
-  const change = paid - total;
+  const paid   = method === 'QRIS' ? total : (parseInt(amountStr.replace(/\D/g, '')) || 0);
+  const change = method === 'QRIS' ? 0 : paid - total;
   const isAmountSufficient = method === 'QRIS' || paid >= total;
   const canPay = isAmountSufficient && customerName.trim() !== '';
 
@@ -138,6 +138,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, cart, subtotal, tax, total, 
                   </div>
                   <div className="pay-item-info">
                     <span className="pay-item-name">{item.name}</span>
+                    {item.sku && <span className="pay-item-sku">{item.sku}</span>}
                     <span className="pay-item-sub">{formatRupiah(item.price)} × {item.qty}</span>
                   </div>
                   <span className="pay-item-total">{formatRupiah(item.price * item.qty)}</span>
@@ -323,8 +324,16 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
       doc.text(`x${item.qty}`, pageW - margin, y, { align: 'right' });
       y += smallH;
 
-      doc.setFontSize(7.5);
+      doc.setFontSize(7);
       doc.setFont('courier', 'normal');
+      if (item.sku) {
+        doc.setTextColor(120, 120, 120);
+        doc.text(`SKU: ${item.sku}`, margin + 3, y);
+        doc.setTextColor(0, 0, 0);
+        y += smallH;
+      }
+
+      doc.setFontSize(7.5);
       doc.text(formatRp(item.price), margin + 3, y);
       doc.text(formatRp(item.price * item.qty), pageW - margin, y, { align: 'right' });
       y += lineH;
@@ -337,8 +346,10 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
     row('TOTAL', formatRp(data.total), y, 10, true); y += lineH + 1;
     dashedLine(y); y += 3;
 
-    row(isEN ? 'Amount Paid:' : 'Dibayar:',   formatRp(data.paid),   y, 8); y += lineH;
-    row(isEN ? 'Change:'      : 'Kembalian:', formatRp(data.change),  y, 8); y += lineH;
+    const displayPaid   = data.method === 'QRIS' ? data.total : data.paid;
+    const displayChange = data.method === 'QRIS' ? 0 : data.change;
+    row(isEN ? 'Amount Paid:' : 'Dibayar:',   formatRp(displayPaid),   y, 8); y += lineH;
+    row(isEN ? 'Change:'      : 'Kembalian:', formatRp(displayChange),  y, 8); y += lineH;
     solidLine(y); y += 4;
 
     center(isEN ? 'Thank You For Your Purchase!' : 'Terima Kasih Atas Pembelian!', y, 8, true);
@@ -387,6 +398,7 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
                   <span className="receipt-item-name">{item.name}</span>
                   <span>x{item.qty}</span>
                 </div>
+                {item.sku && <span className="receipt-item-sku">{item.sku}</span>}
                 <div className="item-price-row">
                   <span>{formatRupiah(item.price)}</span>
                   <span>{formatRupiah(item.price * item.qty)}</span>
@@ -417,11 +429,11 @@ const ReceiptModal = ({ isOpen, onClose, data, t }) => {
           <div className="receipt-payments">
             <div className="info-row">
               <span>{t.transaction.amount_paid}</span>
-              <span>{formatRupiah(data.paid)}</span>
+              <span>{formatRupiah(data.method === 'QRIS' ? data.total : data.paid)}</span>
             </div>
             <div className="info-row">
               <span>{t.transaction.change}</span>
-              <span>{formatRupiah(data.change)}</span>
+              <span>{formatRupiah(data.method === 'QRIS' ? 0 : data.change)}</span>
             </div>
           </div>
 
@@ -589,12 +601,13 @@ const TransactionPage = () => {
       }
       setCart([...cart, {
         id:        product.id,
+        sku:       product.sku,
         name:      product.product_name,
         price:     product.price,
         qty:       1,
         image:     product.image,
         stock:     product.stock,
-        status:    product.status || 'unlimited', // simpan status di cart
+        status:    product.status || 'unlimited',
       }]);
     }
   };
@@ -766,7 +779,7 @@ const TransactionPage = () => {
                           {unlimited ? (
                             <span className="stock-unlimited-wrap">
                               <span className="stock">{t.transaction.categories.stock}:</span>
-                              <span className="stock-unlimited-badge">∞ {t.inventory.unlimited}</span>
+                              <span className="stock-unlimited-badge">∞ Unlimited</span>
                             </span>
                           ) : (
                             <span className={`stock ${product.stock <= 0 ? 'stock-out' : product.stock <= 10 ? 'stock-low' : ''}`}>
@@ -844,6 +857,7 @@ const TransactionPage = () => {
                   </div>
                   <div className="item-details">
                     <h5>{item.name}</h5>
+                    {item.sku && <span className="item-sku">{item.sku}</span>}
                     <span className="item-price">{formatRupiah(item.price * item.qty)}</span>
                     <span className="item-unit">{formatRupiah(item.price)} / item</span>
                   </div>

@@ -408,6 +408,50 @@ body.dark-mode .page-btn-active {
     min-height: 40px !important;
     border-radius: 10px !important;
   }
+}
 
+/* ── Tambahkan ke ReportPage.css (append di bagian bawah) ── */
 
+/* SKU cell di detail modal */
+.detail-sku-cell {
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  letter-spacing: 0.3px;
+}
+
+/* Override .detail-sum-total (replace yang sudah ada) */
+.detail-sum-total {
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--border-color);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.detail-sum-total span:last-child {
+  font-size: 17px;
+  color: var(--primary);
+}
+
+/* Divider tipis antara Total dan Amount Paid */
+.detail-sum-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 6px 0;
+}
+
+/* Amount Paid */
+.detail-sum-paid span:first-child { color: var(--text-secondary); }
+.detail-sum-paid span:last-child  { font-weight: 700; color: var(--text-primary); }
+
+/* Change — hijau */
+.detail-sum-change span:first-child { color: var(--text-secondary); }
+.detail-sum-change span:last-child  {
+  font-weight: 700;
+  color: #16a34a;
+}
+body.dark-mode .detail-sum-change span:last-child {
+  color: #4ade80;
 }

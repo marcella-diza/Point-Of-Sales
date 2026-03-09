@@ -25,11 +25,6 @@ const toTitleCase = (str) => {
 const getInitials = (name) =>
   (name || 'A').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
 
-const METHOD_STYLE = {
-  qris: { background: '#eef2ff', color: '#6366f1' },
-  cash: { background: '#f1f5f9', color: '#64748b' },
-};
-
 const StatCard = ({ label, value, trend, icon, iconBg, trendUp, info, needsAction }) => (
   <div className="card stat-card">
     {needsAction && (
@@ -57,8 +52,7 @@ const DashboardPage = () => {
   const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
-  
-  // Date Filters
+
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [hasAutoSet, setHasAutoSet] = useState(false);
@@ -104,14 +98,8 @@ const DashboardPage = () => {
       setLoading(true);
       const data = await getDashboardData(m, y);
       setDashboardData(data);
-
-      // Synchronize state with backend decision (especially useful when m is null)
-      if (data.selected_month) {
-        setSelectedMonth(data.selected_month);
-      }
-      if (data.selected_year) {
-        setSelectedYear(data.selected_year);
-      }
+      if (data.selected_month) setSelectedMonth(data.selected_month);
+      if (data.selected_year)  setSelectedYear(data.selected_year);
       setHasAutoSet(true);
     } catch (err) {
       console.error('Dashboard: fetch error', err);
@@ -127,7 +115,7 @@ const DashboardPage = () => {
     t.dashboard.months.october, t.dashboard.months.november, t.dashboard.months.december
   ];
 
-    const SHORT_TO_TRANSLATED = {
+  const SHORT_TO_TRANSLATED = {
     'JAN': t.dashboard.months_short.jan,
     'FEB': t.dashboard.months_short.feb,
     'MAR': t.dashboard.months_short.mar,
@@ -142,7 +130,7 @@ const DashboardPage = () => {
     'DEC': t.dashboard.months_short.dec,
   };
 
-    const translatedChartData = (dashboardData?.monthly_chart || []).map(item => ({
+  const translatedChartData = (dashboardData?.monthly_chart || []).map(item => ({
     ...item,
     name: SHORT_TO_TRANSLATED[item.name] || item.name,
   }));
@@ -151,19 +139,17 @@ const DashboardPage = () => {
     total_revenue: 0,
     total_transactions: 0,
     total_products: 0,
-    low_stock: 0
+    low_stock: 0,
+    out_of_stock: 0,
   };
 
-  const chartData = dashboardData?.monthly_chart || [];
-  const recentOrders = dashboardData?.recent_orders || [];
-  const availableYears = dashboardData?.available_years || [new Date().getFullYear()];
-  
-  // Logic to ensure current month is always available
+  const recentOrders    = dashboardData?.recent_orders    || [];
+  const availableYears  = dashboardData?.available_years  || [new Date().getFullYear()];
+
   const now = new Date();
   const currentMonthNum = now.getMonth() + 1;
-  const currentYearNum = now.getFullYear();
+  const currentYearNum  = now.getFullYear();
   let availableMonthNumbers = [...(dashboardData?.available_months || [])];
-  
   if (selectedYear === currentYearNum && !availableMonthNumbers.includes(currentMonthNum)) {
     availableMonthNumbers.push(currentMonthNum);
     availableMonthNumbers.sort((a, b) => a - b);
@@ -171,8 +157,17 @@ const DashboardPage = () => {
 
   const handleYearChange = (year) => {
     setSelectedYear(Number(year));
-    setSelectedMonth(null); // Force backend to pick latest month for this year
+    setSelectedMonth(null);
   };
+
+  // ── Low stock info label (EN/ID) ──────────────────────────────
+  const lowStockInfo = lang === 'ID'
+    ? 'Produk limited stok menipis / habis'
+    : 'Limited products running low / sold out';
+
+  const totalProductsInfo = lang === 'ID'
+    ? 'Total produk aktif di inventory'
+    : 'Total active products in inventory';
 
   return (
     <MainLayout>
@@ -203,7 +198,7 @@ const DashboardPage = () => {
           <StatCard
             label={t.dashboard.total_products}
             value={stats.total_products}
-            info={t.dashboard.active_in_inventory}
+            info={totalProductsInfo}
             icon={<ClipboardList size={22} color={isDarkMode ? '#fb923c' : '#ea580c'} />}
             iconBg={isDarkMode ? 'rgba(251, 146, 60, 0.1)' : '#fff7ed'}
           />
@@ -211,7 +206,7 @@ const DashboardPage = () => {
             label={t.dashboard.low_stock}
             value={stats.low_stock}
             needsAction={stats.low_stock > 0 ? t.dashboard.need_action : null}
-            info={t.dashboard.items_running_low}
+            info={lowStockInfo}
             icon={<AlertTriangle size={22} color={isDarkMode ? '#f87171' : '#ef4444'} />}
             iconBg={isDarkMode ? 'rgba(248, 113, 113, 0.1)' : '#fef2f2'}
           />
@@ -226,7 +221,7 @@ const DashboardPage = () => {
             </div>
             <div className="chart-actions">
               <div className="select-box-native">
-                <select 
+                <select
                   value={selectedMonth}
                   onChange={e => setSelectedMonth(Number(e.target.value))}
                 >
@@ -237,7 +232,7 @@ const DashboardPage = () => {
                 <ChevronDown size={15} className="select-chevron" />
               </div>
               <div className="select-box-native">
-                <select 
+                <select
                   value={selectedYear}
                   onChange={e => handleYearChange(e.target.value)}
                 >
@@ -256,10 +251,10 @@ const DashboardPage = () => {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={translatedChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid 
-                    strokeDasharray="3 3" 
-                    vertical={false} 
-                    stroke={isDarkMode ? '#334155' : '#f0f0f0'} 
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={isDarkMode ? '#334155' : '#f0f0f0'}
                   />
                   <XAxis
                     dataKey="name"
@@ -270,9 +265,9 @@ const DashboardPage = () => {
                     padding={{ left: 20, right: 20 }}
                   />
                   <YAxis hide />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: 'var(--card-bg)', 
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--card-bg)',
                       borderColor: 'var(--border-color)',
                       color: 'var(--text-primary)',
                       borderRadius: '8px',
@@ -319,6 +314,7 @@ const DashboardPage = () => {
             )}
           </div>
         </div>
+
       </div>
     </MainLayout>
   );

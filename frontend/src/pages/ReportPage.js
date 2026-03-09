@@ -19,10 +19,6 @@ const ROWS_PER_PAGE = 5;
 
 const formatRupiah = (val) => 'Rp ' + Math.floor(val || 0).toLocaleString('id-ID');
 
-const CAT_MAP = {
-  food: 'Foods', drink: 'Drinks', snack: 'Snacks', dessert: 'Desserts'
-};
-
 const toTitleCase = (str) => {
   if (!str) return '';
   return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
@@ -89,6 +85,7 @@ const DetailModal = ({ order, onClose, t, isDarkMode, methodStyle }) => {
               <thead>
                 <tr>
                   <th>{t.inventory.table.product_name}</th>
+                  <th className="th-center">SKU</th>
                   <th className="th-center">Qty</th>
                   <th className="th-right">{t.lang === 'EN' ? 'Unit Price' : 'Harga Satuan'}</th>
                   <th className="th-right">Subtotal</th>
@@ -98,6 +95,7 @@ const DetailModal = ({ order, onClose, t, isDarkMode, methodStyle }) => {
                 {order.transaction_details.map((item, i) => (
                   <tr key={i}>
                     <td className="detail-product-name">{item.product.product_name}</td>
+                    <td className="td-center detail-sku-cell">{item.product.sku || '-'}</td>
                     <td className="td-center">{item.qty}</td>
                     <td className="td-right">{formatRupiah(item.price)}</td>
                     <td className="td-right detail-item-total">{formatRupiah(item.sub_total)}</td>
@@ -112,6 +110,15 @@ const DetailModal = ({ order, onClose, t, isDarkMode, methodStyle }) => {
           <div className="detail-sum-row"><span>Subtotal</span><span>{formatRupiah(subtotal)}</span></div>
           <div className="detail-sum-row"><span>{t.lang === 'EN' ? 'Tax' : 'Pajak'} (10%)</span><span>{formatRupiah(tax)}</span></div>
           <div className="detail-sum-row detail-sum-total"><span>Total</span><span>{formatRupiah(total)}</span></div>
+          <div className="detail-sum-divider" />
+          <div className="detail-sum-row detail-sum-paid">
+            <span>{t.lang === 'EN' ? 'Amount Paid' : 'Jumlah Bayar'}</span>
+            <span>{formatRupiah(order.pay)}</span>
+          </div>
+          <div className="detail-sum-row detail-sum-change">
+            <span>{t.lang === 'EN' ? 'Change' : 'Kembalian'}</span>
+            <span>{formatRupiah(order.return)}</span>
+          </div>
         </div>
       </motion.div>
     </div>
@@ -250,7 +257,7 @@ const ReportPage = () => {
   const handleSearch = (val) => { setSearch(val); setCurrentPage(1); };
 
   const availableYears = [...new Set(reports.map(r => new Date(r.created_at).getFullYear()))].sort((a,b) => b-a);
-  
+
   const now = new Date();
   const currentMonthNum = now.getMonth() + 1;
   const currentYearNum = now.getFullYear();
@@ -276,124 +283,40 @@ const ReportPage = () => {
       setSelectedMonth(monthsInNewYear.sort((a,b) => b-a)[0] || 1);
   };
 
-  /* ─────────────────────────────────────────────────────────────────
-     EXPORT EXCEL — struktur & tampilan sama seperti PDF
-  ───────────────────────────────────────────────────────────────── */
+  /* ── Export Excel ── */
   const handleExportExcel = () => {
     if (searchFiltered.length === 0) return;
-
     const monthLabel = monthNames[selectedMonth - 1];
-
-    // ── Style helpers ─────────────────────────────────────────────
-    const styleTitle = {
-      font: { name: 'Arial', bold: true, sz: 16, color: { rgb: '1E293B' } },
-      alignment: { horizontal: 'left', vertical: 'center' },
-    };
-    const stylePeriod = {
-      font: { name: 'Arial', sz: 12, color: { rgb: '6366F1' } },
-      alignment: { horizontal: 'left', vertical: 'center' },
-    };
-    const styleSummaryLabel = {
-      font: { name: 'Arial', bold: true, sz: 10, color: { rgb: '64748B' } },
-      alignment: { horizontal: 'left', vertical: 'center' },
-    };
-    const styleSummaryValue = {
-      font: { name: 'Arial', bold: true, sz: 10, color: { rgb: '1E293B' } },
-      alignment: { horizontal: 'left', vertical: 'center' },
-    };
+    const styleTitle = { font: { name: 'Arial', bold: true, sz: 16, color: { rgb: '1E293B' } }, alignment: { horizontal: 'left', vertical: 'center' } };
+    const stylePeriod = { font: { name: 'Arial', sz: 12, color: { rgb: '6366F1' } }, alignment: { horizontal: 'left', vertical: 'center' } };
+    const styleSummaryLabel = { font: { name: 'Arial', bold: true, sz: 10, color: { rgb: '64748B' } }, alignment: { horizontal: 'left', vertical: 'center' } };
+    const styleSummaryValue = { font: { name: 'Arial', bold: true, sz: 10, color: { rgb: '1E293B' } }, alignment: { horizontal: 'left', vertical: 'center' } };
     const styleHeader = {
       font: { name: 'Arial', bold: true, sz: 10, color: { rgb: 'FFFFFF' } },
       fill: { fgColor: { rgb: '6366F1' } },
       alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
-      border: {
-        top:    { style: 'thin', color: { rgb: '4F46E5' } },
-        bottom: { style: 'thin', color: { rgb: '4F46E5' } },
-        left:   { style: 'thin', color: { rgb: '4F46E5' } },
-        right:  { style: 'thin', color: { rgb: '4F46E5' } },
-      },
+      border: { top: { style: 'thin', color: { rgb: '4F46E5' } }, bottom: { style: 'thin', color: { rgb: '4F46E5' } }, left: { style: 'thin', color: { rgb: '4F46E5' } }, right: { style: 'thin', color: { rgb: '4F46E5' } } },
     };
     const styleDataEven = {
-      font: { name: 'Arial', sz: 10, color: { rgb: '1E293B' } },
-      fill: { fgColor: { rgb: 'F8FAFC' } },
-      alignment: { vertical: 'center' },
-      border: {
-        top:    { style: 'thin', color: { rgb: 'E2E8F0' } },
-        bottom: { style: 'thin', color: { rgb: 'E2E8F0' } },
-        left:   { style: 'thin', color: { rgb: 'E2E8F0' } },
-        right:  { style: 'thin', color: { rgb: 'E2E8F0' } },
-      },
+      font: { name: 'Arial', sz: 10, color: { rgb: '1E293B' } }, fill: { fgColor: { rgb: 'F8FAFC' } }, alignment: { vertical: 'center' },
+      border: { top: { style: 'thin', color: { rgb: 'E2E8F0' } }, bottom: { style: 'thin', color: { rgb: 'E2E8F0' } }, left: { style: 'thin', color: { rgb: 'E2E8F0' } }, right: { style: 'thin', color: { rgb: 'E2E8F0' } } },
     };
-    const styleDataOdd = {
-      ...styleDataEven,
-      fill: { fgColor: { rgb: 'FFFFFF' } },
-    };
-    const styleDataCenter = (isEven) => ({
-      ...(isEven ? styleDataEven : styleDataOdd),
-      alignment: { horizontal: 'center', vertical: 'center' },
-    });
-    const styleDataRight = (isEven) => ({
-      ...(isEven ? styleDataEven : styleDataOdd),
-      alignment: { horizontal: 'right', vertical: 'center' },
-      font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '1E293B' } },
-    });
-    const styleDataCode = (isEven) => ({
-      ...(isEven ? styleDataEven : styleDataOdd),
-      font: { name: 'Courier New', sz: 10, bold: true, color: { rgb: '6366F1' } },
-    });
-
-    // ── Build aoa (array of arrays) ───────────────────────────────
-    // Row 1: Title
-    // Row 2: Period
-    // Row 3: blank
-    // Row 4: Total Revenue label | value
-    // Row 5: Products Sold label | value
-    // Row 6: Transactions label | value
-    // Row 7: blank
-    // Row 8: Column headers
-    // Row 9+: Data
-
-    const HEADER_ROW = 8; // 1-indexed
-    const DATA_START = 9;
+    const styleDataOdd = { ...styleDataEven, fill: { fgColor: { rgb: 'FFFFFF' } } };
+    const styleDataCenter = (isEven) => ({ ...(isEven ? styleDataEven : styleDataOdd), alignment: { horizontal: 'center', vertical: 'center' } });
+    const styleDataRight = (isEven) => ({ ...(isEven ? styleDataEven : styleDataOdd), alignment: { horizontal: 'right', vertical: 'center' }, font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '1E293B' } } });
+    const styleDataCode = (isEven) => ({ ...(isEven ? styleDataEven : styleDataOdd), font: { name: 'Courier New', sz: 10, bold: true, color: { rgb: '6366F1' } } });
 
     const aoa = [];
-    // R1 title
     aoa.push([{ v: t.report.sales_report, s: styleTitle }, '', '', '', '', '', '']);
-    // R2 period
     aoa.push([{ v: `${monthLabel} ${selectedYear}`, s: stylePeriod }, '', '', '', '', '', '']);
-    // R3 blank
     aoa.push(['', '', '', '', '', '', '']);
-    // R4-R6 summary stats
-    const summaryLabelEN = t.lang === 'EN';
-    aoa.push([
-      { v: summaryLabelEN ? 'TOTAL REVENUE' : 'TOTAL PENDAPATAN', s: styleSummaryLabel },
-      { v: formatRupiah(totalRevAgg), s: styleSummaryValue },
-      '', '', '', '', ''
-    ]);
-    aoa.push([
-      { v: summaryLabelEN ? 'PRODUCTS SOLD' : 'PRODUK TERJUAL', s: styleSummaryLabel },
-      { v: `${productsAgg} ${t.report.items}`, s: styleSummaryValue },
-      '', '', '', '', ''
-    ]);
-    aoa.push([
-      { v: t.report.transactions.toUpperCase(), s: styleSummaryLabel },
-      { v: String(dateFiltered.length), s: styleSummaryValue },
-      '', '', '', '', ''
-    ]);
-    // R7 blank
+    const isEN = t.lang === 'EN';
+    aoa.push([{ v: isEN ? 'TOTAL REVENUE' : 'TOTAL PENDAPATAN', s: styleSummaryLabel }, { v: formatRupiah(totalRevAgg), s: styleSummaryValue }, '', '', '', '', '']);
+    aoa.push([{ v: isEN ? 'PRODUCTS SOLD' : 'PRODUK TERJUAL', s: styleSummaryLabel }, { v: `${productsAgg} ${t.report.items}`, s: styleSummaryValue }, '', '', '', '', '']);
+    aoa.push([{ v: t.report.transactions.toUpperCase(), s: styleSummaryLabel }, { v: String(dateFiltered.length), s: styleSummaryValue }, '', '', '', '', '']);
     aoa.push(['', '', '', '', '', '', '']);
-    // R8 headers
-    const colLabels = [
-      'No',
-      t.report.table.order_code,
-      t.report.table.customer_name,
-      t.report.table.total_price,
-      t.report.table.payment_method,
-      t.report.table.created_by,
-      t.report.table.date_time,
-    ];
-    aoa.push(colLabels.map(label => ({ v: label, s: styleHeader })));
+    aoa.push(['No', t.report.table.order_code, t.report.table.customer_name, t.report.table.total_price, t.report.table.payment_method, t.report.table.created_by, t.report.table.date_time].map(label => ({ v: label, s: styleHeader })));
 
-    // R9+ data rows
     searchFiltered.forEach((item, idx) => {
       const isEven = idx % 2 === 0;
       const rawDt = item.created_at || '';
@@ -401,62 +324,27 @@ const ReportPage = () => {
       const dateStr = dMatch ? `${dMatch[3]}-${dMatch[2]}-${dMatch[1]}` : '-';
       const tMatch = String(rawDt).match(/[T ](\d{2}):(\d{2})/);
       const timeStr = tMatch ? `${tMatch[1]}:${tMatch[2]}` : '';
-      const dtStr = timeStr ? `${dateStr} ${timeStr}` : dateStr;
-      const payLabel = item.payment_method === 'cash'
-        ? t.report.methods.cash
-        : t.report.methods.qris;
-
       aoa.push([
-        { v: idx + 1,                                     s: styleDataCenter(isEven) },
-        { v: item.invoice_number,                         s: styleDataCode(isEven)   },
-        { v: toTitleCase(item.customer_name) || '-',      s: isEven ? styleDataEven : styleDataOdd },
-        { v: formatRupiah(item.total),                    s: styleDataRight(isEven)  },
-        { v: payLabel,                                    s: styleDataCenter(isEven) },
-        { v: item.user?.user_name || 'System',            s: isEven ? styleDataEven : styleDataOdd },
-        { v: dtStr,                                       s: isEven ? styleDataEven : styleDataOdd },
+        { v: idx + 1, s: styleDataCenter(isEven) },
+        { v: item.invoice_number, s: styleDataCode(isEven) },
+        { v: toTitleCase(item.customer_name) || '-', s: isEven ? styleDataEven : styleDataOdd },
+        { v: formatRupiah(item.total), s: styleDataRight(isEven) },
+        { v: item.payment_method === 'cash' ? t.report.methods.cash : t.report.methods.qris, s: styleDataCenter(isEven) },
+        { v: item.user?.user_name || 'System', s: isEven ? styleDataEven : styleDataOdd },
+        { v: timeStr ? `${dateStr} ${timeStr}` : dateStr, s: isEven ? styleDataEven : styleDataOdd },
       ]);
     });
 
-    // ── Create worksheet ──────────────────────────────────────────
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-    // Column widths
-    ws['!cols'] = [
-      { wch: 5  },  // No
-      { wch: 14 },  // Order Code
-      { wch: 20 },  // Customer
-      { wch: 18 },  // Total
-      { wch: 12 },  // Payment
-      { wch: 18 },  // Created By
-      { wch: 20 },  // Date Time
-    ];
-
-    // Row heights
-    ws['!rows'] = [
-      { hpt: 28 }, // R1 title
-      { hpt: 20 }, // R2 period
-      { hpt: 8  }, // R3 blank
-      { hpt: 18 }, // R4 summary
-      { hpt: 18 }, // R5 summary
-      { hpt: 18 }, // R6 summary
-      { hpt: 8  }, // R7 blank
-      { hpt: 22 }, // R8 header
-    ];
-
-    // Merge title and period across all 7 columns
-    ws['!merges'] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
-    ];
-
-    // ── Append & save ─────────────────────────────────────────────
+    ws['!cols'] = [{ wch: 5 }, { wch: 14 }, { wch: 20 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 20 }];
+    ws['!rows'] = [{ hpt: 28 }, { hpt: 20 }, { hpt: 8 }, { hpt: 18 }, { hpt: 18 }, { hpt: 18 }, { hpt: 8 }, { hpt: 22 }];
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, t.report.sales_report);
     XLSX.writeFile(wb, `Sales_Report_${monthLabel}_${selectedYear}.xlsx`);
   };
 
-  /* ─────────────────────────────────────────────────────────────── */
-
+  /* ── Export PDF ── */
   const handleExportPDF = () => {
     if (searchFiltered.length === 0) return;
     const doc = new jsPDF();
@@ -483,7 +371,6 @@ const ReportPage = () => {
     <MainLayout>
       <div className="report-container">
 
-        {/* ── Header ── */}
         <div className="report-header">
           <div className="report-title">
             <h2>{t.report.sales_report}</h2>
@@ -491,7 +378,6 @@ const ReportPage = () => {
           </div>
         </div>
 
-        {/* ── Stats ── */}
         <div className="report-stats">
           {reportStatsDisplay.map((stat, i) => (
             <div key={i} className="card report-stat-card">
@@ -508,7 +394,6 @@ const ReportPage = () => {
           ))}
         </div>
 
-        {/* ── Controls ── */}
         <div className="report-controls-row">
           <div className="search-wrapper">
             <Search size={18} className="search-icon" />
@@ -519,13 +404,10 @@ const ReportPage = () => {
               onChange={e => handleSearch(e.target.value)}
             />
           </div>
-
           <div className="report-filters-row">
             <div className="select-box-native">
               <select value={selectedMonth} onChange={e => { setSelectedMonth(e.target.value); setCurrentPage(1); }}>
-                {availableMonthNumbers.map(m => (
-                  <option key={m} value={m}>{monthNames[m - 1]}</option>
-                ))}
+                {availableMonthNumbers.map(m => <option key={m} value={m}>{monthNames[m - 1]}</option>)}
               </select>
               <ChevronDown size={15} className="select-chevron" />
             </div>
@@ -533,13 +415,11 @@ const ReportPage = () => {
               <select value={selectedYear} onChange={e => handleYearChange(e.target.value)}>
                 {availableYears.length > 0
                   ? availableYears.map(y => <option key={y} value={y}>{y}</option>)
-                  : <option value={new Date().getFullYear()}>{new Date().getFullYear()}</option>
-                }
+                  : <option value={new Date().getFullYear()}>{new Date().getFullYear()}</option>}
               </select>
               <ChevronDown size={15} className="select-chevron" />
             </div>
           </div>
-
           <div className="export-btns">
             <button className="btn-export excel" onClick={handleExportExcel} disabled={searchFiltered.length === 0}>
               <FileSpreadsheet size={16} /> {t.report.export} Excel
@@ -550,7 +430,6 @@ const ReportPage = () => {
           </div>
         </div>
 
-        {/* ── Table ── */}
         <div className="card report-table-card">
           <div className="report-table-scroll">
             <table className="report-table">
@@ -568,17 +447,11 @@ const ReportPage = () => {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="8">
-                    <div className="tx-loading"><Loader2 className="spinner" size={40} /><p>{t.lang === 'EN' ? 'Loading reports...' : 'Memuat laporan...'}</p></div>
-                  </td></tr>
+                  <tr><td colSpan="8"><div className="tx-loading"><Loader2 className="spinner" size={40} /><p>{t.lang === 'EN' ? 'Loading reports...' : 'Memuat laporan...'}</p></div></td></tr>
                 ) : error ? (
-                  <tr><td colSpan="8">
-                    <div className="tx-error"><AlertCircle size={40} /><p>{error}</p><button onClick={fetchReports}>Retry</button></div>
-                  </td></tr>
+                  <tr><td colSpan="8"><div className="tx-error"><AlertCircle size={40} /><p>{error}</p><button onClick={fetchReports}>Retry</button></div></td></tr>
                 ) : pageRows.length === 0 ? (
-                  <tr><td colSpan="8">
-                    <div className="tx-empty">{t.lang === 'EN' ? 'No transactions found.' : 'Tidak ada transaksi ditemukan.'}</div>
-                  </td></tr>
+                  <tr><td colSpan="8"><div className="tx-empty">{t.lang === 'EN' ? 'No transactions found.' : 'Tidak ada transaksi ditemukan.'}</div></td></tr>
                 ) : (
                   pageRows.map((item, idx) => {
                     const creatorName = item.user?.user_name || 'Admin';
@@ -604,9 +477,7 @@ const ReportPage = () => {
                         </td>
                         <td className="col-created">
                           <div className="created-by-cell">
-                            <div className="creator-avatar" style={{ background: avatarColor.bg, color: avatarColor.color }}>
-                              {getInitials(creatorName)}
-                            </div>
+                            <div className="creator-avatar" style={{ background: avatarColor.bg, color: avatarColor.color }}>{getInitials(creatorName)}</div>
                             <span className="creator-name">{item.user?.user_name || 'System'}</span>
                           </div>
                         </td>
@@ -632,9 +503,7 @@ const ReportPage = () => {
               {t.report.showing} {searchFiltered.length === 0 ? 0 : startIdx + 1} – {Math.min(startIdx + ROWS_PER_PAGE, searchFiltered.length)} {t.general.of} {searchFiltered.length} {t.lang === 'EN' ? 'transactions' : 'transaksi'}
             </div>
             <div className="pagination-btns">
-              <button className="page-btn" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 1}>
-                <ChevronLeft size={15} />
-              </button>
+              <button className="page-btn" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 1}><ChevronLeft size={15} /></button>
               {(() => {
                 let start = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
                 let end   = Math.min(totalPages, start + 2);
@@ -642,14 +511,10 @@ const ReportPage = () => {
                 const pages = [];
                 for (let i = start; i <= end; i++) pages.push(i);
                 return pages.map(p => (
-                  <button key={p} className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`} onClick={() => goTo(p)}>
-                    {p}
-                  </button>
+                  <button key={p} className={`page-btn ${currentPage === p ? 'page-btn-active' : ''}`} onClick={() => goTo(p)}>{p}</button>
                 ));
               })()}
-              <button className="page-btn" onClick={() => goTo(currentPage + 1)} disabled={currentPage === totalPages}>
-                <ChevronRight size={15} />
-              </button>
+              <button className="page-btn" onClick={() => goTo(currentPage + 1)} disabled={currentPage === totalPages}><ChevronRight size={15} /></button>
             </div>
           </div>
         </div>

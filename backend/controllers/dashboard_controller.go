@@ -50,7 +50,7 @@ func GetDashboard(c *gin.Context) {
 	var outOfStock int64
 
 	// =========================
-	// TRANSACTION SUMMARY (Filtered)
+	// TRANSACTION SUMMARY (Filtered by month & year)
 	// =========================
 	config.DB.Model(&models.Transaction{}).
 		Where("EXTRACT(MONTH FROM created_at) = ? AND EXTRACT(YEAR FROM created_at) = ?", selectedMonth, selectedYear).
@@ -62,10 +62,23 @@ func GetDashboard(c *gin.Context) {
 		Count(&totalTransactions)
 
 	// =========================
-	// PRODUCT SUMMARY (Global)
+	// PRODUCT SUMMARY
+	// Total Products  → semua produk aktif (tidak soft-deleted), tanpa peduli status/stock
+	// Low Stock       → hanya status 'limited' dengan stock > 0 AND stock <= 10
+	// Out of Stock    → hanya status 'limited' dengan stock = 0
+	// Produk unlimited TIDAK masuk ke low stock maupun out of stock
 	// =========================
-	config.DB.Model(&models.Product{}).Where("stock > 0").Count(&totalProducts)  // produk yang masih ada stok
-	config.DB.Model(&models.Product{}).Where("stock <= 10").Count(&lowStock)     // low stock + out of stock (0-10)
+	config.DB.Model(&models.Product{}).
+		Where("deleted_at IS NULL").
+		Count(&totalProducts)
+
+	config.DB.Model(&models.Product{}).
+		Where("deleted_at IS NULL AND status = 'limited' AND stock > 0 AND stock <= 10").
+		Count(&lowStock)
+
+	config.DB.Model(&models.Product{}).
+		Where("deleted_at IS NULL AND status = 'limited' AND stock = 0").
+		Count(&outOfStock)
 
 	// =========================
 	// CHART DATA (Selected Year)
@@ -136,7 +149,6 @@ func GetDashboard(c *gin.Context) {
 		}
 		if !hasCurrentMonth {
 			availableMonths = append(availableMonths, currentMonth)
-			// Sort availableMonths
 			for i := 0; i < len(availableMonths); i++ {
 				for j := i + 1; j < len(availableMonths); j++ {
 					if availableMonths[i] > availableMonths[j] {
